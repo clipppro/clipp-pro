@@ -1,0 +1,5 @@
+photo.jpg
+*.mp4
+travail*/
+__pycache__/
+node_modules/
