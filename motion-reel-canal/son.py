@@ -3,7 +3,7 @@ import numpy as np,sys
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from scipy.ndimage import minimum_filter1d,uniform_filter1d
 from scipy.io import wavfile
-SR=48000; VA=int(sys.argv[1]); DUR=[0,6.2,6.0,6.3,5.6][VA]; N=int(SR*DUR); rng=np.random.default_rng(5+VA)
+SR=48000; VA=int(sys.argv[1]); DUR=[0,6.2,6.0,4.4,4.4,3.4,3.4][VA]; N=int(SR*DUR); rng=np.random.default_rng(5+VA)
 def T(d): return np.arange(int(d*SR))/SR
 def F(x,a,b,k='band'): return sosfilt(butter(2,[a,b] if k=='band' else a,k,fs=SR,output='sos'),x)
 fx=np.zeros((N,2)); fw=np.zeros((N,2))
@@ -54,13 +54,13 @@ if VA==2:
     for k,p in ((3.48,-.8),(3.62,.8)): s(souffle(.32,600,3200,1,.6),k-.05,.26,p,0); s(goutte(620),k+.20,.16,p*.4)
     s(souffle(.8,900,3600,.8,.5),4.4,.12,-.6,.6); s(cloche(1244,1.2),5.3,.07); s(cloche(1865,1.2),5.36,.05)
 if VA==3:
-    vi=lambda u:u/1.9 if u<.95 else u-.45                       # temps de la scène -> temps de la vidéo
-    x=souffle(.95,1500,600,1.1,.35); s(x,.0,.42,0,0,rv=.12)      # la buée se dépose
+    vi=lambda u:u*.42/.95 if u<.95 else .42+(u-.95)/1.45                       # temps de la scène -> temps de la vidéo
+    x=souffle(.70,1500,600,1.1,.35); s(x,.0,.42,0,0,rv=.12)      # la buée se dépose
     for a,b,n in ((.98,1.78,7),(1.82,2.68,7)):
         for i in range(n):
             u=vi(a+(b-a)*(i+.1)/n); t=T(.10); q=np.sin(2*np.pi*np.cumsum(820+260*rng.random()+500*t)/SR)*np.sin(np.pi*t/.10)**2; s(q*.35+F(rng.standard_normal(len(t)),1500,5200)*np.sin(np.pi*t/.10)*.5,u,.13,-.5+i/n,rv=.2)
     for c in (1.95,2.3,2.75,2.95): s(goutte(560+300*rng.random()),vi(c)+.25,.18,rng.random()*1.2-.6,rv=.6)
-    for b in (2.75,3.12): coeur(vi(b),.60)
+    s(souffle(.55,300,2200,1,.95),vi(3.38)-.5,.20)
     for a,p in ((3.38,-.8),(3.70,.8),(3.92,-.6)): t=T(.26); q=np.sin(2*np.pi*np.cumsum(610+260*np.sin(np.pi*t/.26)+30*np.sin(2*np.pi*31*t))/SR)*np.sin(np.pi*t/.26)**1.5; s(q*.18+souffle(.26,900,3400,1,.5)[:len(t)]*.9,vi(a),.34,p,-p,rv=.15)
     coup(vi(4.02),.75,1.3); accord(vi(4.02),.10); eau(vi(4.1),5,.12)
     s(souffle(.8,900,3600,.8,.5),vi(4.8),.12,-.6,.6)
@@ -71,11 +71,19 @@ if VA==4:
     s(souffle(.8,900,330,.7,.3),.62,.16); s(souffle(.4,350,2400,1,.6),1.12,.26); s(boum(.4),1.30,.34)
     for k,p in ((1.55,-.3),(1.72,.3)): s(goutte(640+200*(p>0)),k+.03,.30,p); s(tic(1800),k+.03,.16,p)
     vol(1.95,.5,.30,-.5,.6); coup(2.05,.70,1.1); accord(2.05,.085)
-    for b in (2.825,3.725,4.625): s(goutte(700),b-.05,.10); s(cloche(1244,.8),b-.03,.05)
-    s(souffle(.55,500,3600,1,.85),4.72,.34,0,.3); s(goutte(980),5.22,.24)
+    s(souffle(.8,900,3600,.8,.5),2.6,.10,-.6,.6)
+    s(souffle(.55,500,3600,1,.85),3.69,.34,0,.3); s(goutte(980),4.19,.24)
+if VA==5:   # un seul geste : la soie glisse, se tend, file, et le message se pose
+    tissu(0,.62,.20,500,1500,.7); s(souffle(.75,320,4200,.9,.72),.50,.62,-.5,.8,rv=.2); tissu(.62,.60,.42,1200,5200,.55)
+    s(boum(.7),1.02,.42,rv=.2); s(souffle(1.1,2600,700,.7,.12),1.05,.13,.4,-.2,rv=.8); s(cloche(932,1.6),1.10,.045,rv=.9); s(cloche(1397,1.6),1.14,.035,.2,rv=.9)
+    s(souffle(1.0,1400,4200,.7,.5),1.9,.06,-.6,.6,rv=.7)
+if VA==6:   # la soie glisse, les lettres poussent, la lumière passe
+    tissu(0,.60,.30,900,2600,.4); s(boum(.6),.26,.40,rv=.2); s(souffle(.45,700,260,1,.3),.22,.30); 
+    s(souffle(.85,500,4600,.8,.62),.70,.46,-.8,.8,rv=.4); s(cloche(932,1.7),1.16,.055,-.2,rv=.9); s(cloche(1397,1.7),1.24,.045,.2,rv=.9); s(boum(.5),1.16,.26,rv=.3)
+    s(souffle(1.0,1400,4200,.7,.5),2.1,.06,-.6,.6,rv=.7)
 def rev(w,d,lo,hi,k):
     n=int(d*SR); tt=np.arange(n)/SR; ir=np.c_[F(rng.standard_normal(n),lo,hi),F(rng.standard_normal(n),lo,hi)]*np.exp(-tt*k)[:,None]; ir/=np.sqrt((ir**2).sum(0)); return np.c_[fftconvolve(w[:,0],ir[:,0])[:N],fftconvolve(w[:,1],ir[:,1])[:N]]
 def limite(x,c):
     p=np.abs(resample_poly(x,4,1,axis=0)).max(1); p=p[:len(p)//4*4].reshape(-1,4).max(1)[:N]; p=np.pad(p,(0,N-len(p))); g=np.minimum(1,c/np.maximum(p,1e-9)); L=int(.005*SR); g=uniform_filter1d(minimum_filter1d(g,2*L+1),L); return x*g[:,None]
-t=np.arange(N)/SR; mix=(fx+rev(fw,1.8,300,8000,3.2)*.6)*np.clip((DUR-t)/.35,0,1)[:,None]*np.minimum(1,t/.004)[:,None]; mix*=1.0/np.percentile(abs(mix),99.7)
+t=np.arange(N)/SR; mix=(fx+rev(fw,1.8,300,8000,3.2)*.6)*np.clip((DUR-t)/.35,0,1)[:,None]*np.minimum(1,t/.004)[:,None]; mix*={3:1.35,5:.85,6:.93}.get(VA,1)/np.percentile(abs(mix),99.7)
 mix=limite(np.tanh(mix*.9)*.95,.78); wavfile.write(sys.argv[2],SR,(mix*32767).astype(np.int16))
