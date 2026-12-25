@@ -8,7 +8,6 @@ p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>/error/i.tes
 await p.goto(`http://127.0.0.1:${srv.address().port}/film.html`);await p.waitForFunction('window.pret',null,{timeout:60000});
 const im=async(t,f)=>{await p.evaluate(t=>render(t),t);await p.screenshot({path:f+'.tmp',type:'jpeg',quality:96});fs.renameSync(f+'.tmp',f)};
 if(a==='t'){const t0=Date.now();for(const t of R)await im(+t,`${D}/t${(+t).toFixed(2).padStart(5,'0')}.jpg`);console.log('ms/image',(Date.now()-t0)/R.length)}
-else{const N=Math.round(await p.evaluate('DUR')*60);// flou de mouvement : 6 sous-images pendant les vols de caméra et les grands gestes
-const FL=[[7.9,8.9],[11.7,12.7],[21.8,23.8],[30.2,32.2],[39.9,42.0],[48.8,51.0]];
-for(let i=+a;i<N;i+=+R[0]){const n=String(i).padStart(5,'0');const k=FL.some(([x,y])=>i/60>=x&&i/60<y)?6:1;for(let j=0;j<k;j++){const f=`${D}/${n}${k>1?'_'+j:''}.jpg`;if(!fs.existsSync(f))await im(i/60+(k>1?(j-2.5)/6*.5/60:0),f)}}}
+else{const N=Math.round(await p.evaluate('DUR')*60);// flou de mouvement : 6 sous-images quand ça va vite
+for(let i=+a;i<N;i+=+R[0]){const n=String(i).padStart(5,'0');const k=await p.evaluate(t=>flou(t),i/60)?6:1;for(let j=0;j<k;j++){const f=`${D}/${n}${k>1?'_'+j:''}.jpg`;if(!fs.existsSync(f))await im(Math.max(0,i/60+(k>1?(j-2.5)/6*.5/60:0)),f)}}}
 await b.close();srv.close()})
