@@ -3,7 +3,7 @@ import numpy as np,sys
 from scipy.signal import butter,sosfilt,fftconvolve,resample_poly
 from scipy.ndimage import minimum_filter1d,uniform_filter1d
 from scipy.io import wavfile
-SR=48000; VA=int(sys.argv[1]); DUR=[0,23.6][VA]; N=int(SR*DUR); rng=np.random.default_rng(5+VA)
+SR=48000; DD=2.15; VA=int(sys.argv[1]); DUR=[0,23.6+2.15][VA]; N=int(SR*DUR); rng=np.random.default_rng(5+VA)
 def T(d): return np.arange(int(d*SR))/SR
 def F(x,a,b,k='band'): return sosfilt(butter(2,[a,b] if k=='band' else a,k,fs=SR,output='sos'),x)
 fx=np.zeros((N,2)); fw=np.zeros((N,2))
@@ -42,7 +42,7 @@ def fil(at,d,g,p0,p1,f0=500,f1=3400,pk=.55): s(souffle(d,f0,f1,.9,pk),at,g,p0,p1
 def touche(at,g,p=0): s(tic(1500+300*rng.random()),at,g,p,rv=.12)
 def pose_(at,g): s(boum(.45),at,g,rv=.2)
 # accroche
-fil(.0,.75,.46,.9,-.3,400,3800,.35); pose_(.30,.30); fil(.60,.46,.32,-.8,.8,500,3600,.7); s(tic(2400),1.0,.24,.6); s(cloche(1397,1.2),1.02,.04,.3,rv=.9)
+fil(.0,.75,.46,.9,-.3,400,3800,.35); pose_(.30,.30); fil(.38,.42,.30,-.8,.8,500,3600,.7); s(tic(2400),.76,.24,.6); s(cloche(1397,1.2),.78,.04,.3,rv=.9); fil(.60,.62,.28,.9,-.3,400,3400,.35)
 fil(2.0,.62,.46,0,0,260,3200,.55); pose_(2.70,.34)
 def appui(at,p=0,f=520): pop(at,.34,f,p); s(tic(2300),at-.004,.22,p); s(boum(.4),at,.24); s(souffle(.62,300,2600,1.1,.3),at,.26,p,-p,rv=.3)   # le toucher et l'onde de couleur
 def lettres(at,n=7,g=.10):
@@ -62,12 +62,19 @@ lettres(12.07); appui(13.65,0,620); accord(13.68,.075); fil(13.60,.5,.24,-.5,.5,
 lettres(13.85); fil(14.72,.75,.34,-.2,.2,280,2400,.6); fil(15.08,.42,.24,-.7,.7,600,3400,.7); s(tic(2400),15.5,.22,.5)
 pop(16.15,.36,700,.3); s(tic(2300),16.15,.24,.3); s(cloche(1865,1.0),16.17,.06,.3,rv=.8)
 appui(17.0,0,560); fil(17.02,.75,.34,.5,-.5,300,3200,.5); pop(17.58,.28,480)
-for i in range(13): touche(17.66+i*.047,.17,-.35+.055*i)
-fil(18.66,.46,.46,0,.2,500,4400,.7); fil(18.85,.75,.30,-.5,.5,300,2400,.5); lettres(19.15); s(cloche(932,1.6),19.35,.04,rv=.9)
-s(souffle(.75,400,3000,.9,.92),19.62,.26,0,0,rv=.4); appui(20.35,0,760); accord(20.36,.10); s(boum(1.0),20.35,.5)
-fil(20.80,.6,.40,0,0,260,4000,.55); pose_(21.20,.40)
-for i in range(3): pop(21.49+i*.13,.22,480+110*i,-.3+.3*i)
-fil(21.86,.42,.24,-.4,.4,600,2600,.6); pop(22.15,.28,640); accord(21.9,.06); fil(22.5,.75,.07,-.6,.6,1500,4200)
+for i in range(16): touche(17.61+i*.041,.17,-.35+.055*i)
+# le moment diable : chute, choc, flammes, gouttes, cornes, queue
+fil(18.28,.34,.40,.4,0,3200,420,.9); s(boum(1.2),18.60,.85); s(tic(700),18.60,.4); s(souffle(.55,2600,260,1.0,.05),18.60,.44,rv=.4); eau(18.62,16,.24)
+s(souffle(2.3,130,820,.9,.35),18.55,.34,-.3,.3,rv=.3); feu(18.6,2.2,.13)
+for i,a in enumerate((18.87,18.96)): pop(a,.26,420+90*i,-.5+i); 
+fil(19.05,.45,.22,.2,.8,500,2600,.5); fil(19.14,.42,.26,-.7,.7,600,3400,.7); s(cloche(622,1.6),19.5,.05,rv=.9); s(cloche(740,1.6),19.5,.04,rv=.9)
+for i in range(12): s(goutte(560+520*rng.random()),19.45+i*.135,.17,rng.random()-.5,rv=.6)
+fil(20.55,.50,.44,0,0,300,4600,.7)
+fil(18.85+DD,.75,.30,-.5,.5,300,2400,.5); lettres(19.15+DD); s(cloche(932,1.6),19.35+DD,.04,rv=.9)
+s(souffle(.75,400,3000,.9,.92),19.62+DD,.26,0,0,rv=.4); appui(20.35+DD,0,760); accord(20.36+DD,.10); s(boum(1.0),20.35+DD,.5)
+fil(20.80+DD,.6,.40,0,0,260,4000,.55); pose_(21.20+DD,.40)
+for i in range(3): pop(21.49+DD+i*.13,.22,480+110*i,-.3+.3*i)
+fil(21.86+DD,.42,.24,-.4,.4,600,2600,.6); pop(22.15+DD,.28,640); accord(21.9+DD,.06); fil(22.5+DD,.75,.07,-.6,.6,1500,4200)
 def rev(w,d,lo,hi,k):
     n=int(d*SR); tt=np.arange(n)/SR; ir=np.c_[F(rng.standard_normal(n),lo,hi),F(rng.standard_normal(n),lo,hi)]*np.exp(-tt*k)[:,None]; ir/=np.sqrt((ir**2).sum(0)); return np.c_[fftconvolve(w[:,0],ir[:,0])[:N],fftconvolve(w[:,1],ir[:,1])[:N]]
 def limite(x,c):
