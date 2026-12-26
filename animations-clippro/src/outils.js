@@ -23,10 +23,12 @@ export function zone(cible, { petit = false, ancreMobile = null } = {}) {
   if (vw < 760) {
     const S = petit ? borne(vw * 0.24, 78, 96) : borne(vw * 0.29, 100, 118)
     let y = o[1]
-    const a = ancreMobile && document.querySelector(ancreMobile)
+    // Petites réactions : à droite du titre de la question, pour ne pas cacher la réponse cochée
+    const a = (ancreMobile && document.querySelector(ancreMobile)) || (petit && cible && cible.closest('.etape') && cible.closest('.etape').querySelector('.q'))
     if (a) { const ra = a.getBoundingClientRect(); if (ra.height) y = ra.top + ra.height / 2 }
     y = borne(y, S * 0.7, vh - S * 0.7)
-    return { mobile: true, S, o, d: [vw - S * 0.36, y], cote: 'droite', sens: -1, vw, vh, r }
+    // L'objet reste entier à l'écran (avant, un tiers dépassait du bord droit)
+    return { mobile: true, S, o, d: [vw - S * 0.52 - 6, y], cote: 'droite', sens: -1, vw, vh, r }
   }
   const bloc = ((cible && cible.closest('form, .form-wrap, main, section')) || document.body).getBoundingClientRect()
   const mg = Math.max(0, bloc.left), md = Math.max(0, vw - bloc.right)

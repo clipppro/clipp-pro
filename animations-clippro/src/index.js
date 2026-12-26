@@ -56,11 +56,50 @@ if (document.getElementById('form')) {
 // Petit son au clic sur les boutons et les réponses (site et appli)
 document.addEventListener('pointerdown', (e) => {
   const t = e.target instanceof Element && e.target.closest('button, .btn, label.choice, a.btn, [role="button"]')
-  if (t && !t.disabled) sons.clic()
+  if (t && !t.disabled && !t.dataset.clipproSons) sons.clic()
 }, { capture: true, passive: true })
+
+// ---------- Réglage visible : couper ou remettre les sons ----------
+const lireSons = () => { try { return localStorage.getItem('clippro_sons') !== '0' } catch (e) { return true } }
+function reglerSons(actifs) {
+  try { localStorage.setItem('clippro_sons', actifs ? '1' : '0') } catch (e) {}
+  document.querySelectorAll('[data-clippro-sons]').forEach(majBouton)
+  window.dispatchEvent(new CustomEvent('clippro:sons', { detail: { actifs } }))
+  if (actifs) sons.clic()
+}
+const ICONE_ON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>'
+const ICONE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6"/><path d="M22 9l-5 6"/></svg>'
+function majBouton(b) {
+  const on = lireSons()
+  b.innerHTML = on ? ICONE_ON : ICONE_OFF
+  b.setAttribute('aria-pressed', on ? 'false' : 'true')
+  b.setAttribute('aria-label', on ? 'Couper les sons' : 'Remettre les sons')
+  b.title = on ? 'Sons activés : clique pour les couper' : 'Sons coupés : clique pour les remettre'
+}
+// Transforme n'importe quel bouton en interrupteur de sons (pour l'écran Réglages de l'appli)
+function brancherBoutonSons(b) {
+  if (!b || b.dataset.clipproSons) return b
+  b.dataset.clipproSons = '1'
+  b.addEventListener('click', (e) => { e.preventDefault(); reglerSons(!lireSons()) })
+  majBouton(b)
+  return b
+}
+function boutonFlottant() {
+  if (window.CLIPPRO_BOUTON_SONS === false || document.getElementById('clipproSons')) return
+  const st = document.createElement('style')
+  st.textContent = '#clipproSons{position:fixed;left:16px;bottom:calc(16px + var(--cb-h,0px));z-index:61;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;padding:0;cursor:pointer;color:#f2ede4;background:rgba(6,7,10,.66);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 30px -12px rgba(0,0,0,.8);opacity:.72;transition:opacity .2s,transform .2s}#clipproSons:hover,#clipproSons:focus-visible{opacity:1;transform:scale(1.06)}#clipproSons[aria-pressed=true]{color:#a6a9b1}@media (max-width:760px){#clipproSons{width:34px;height:34px;left:auto;right:14px;bottom:calc(86px + env(safe-area-inset-bottom) + var(--cb-h,0px));opacity:.6}}'
+  document.head.appendChild(st)
+  const b = document.createElement('button')
+  b.type = 'button'; b.id = 'clipproSons'
+  document.body.appendChild(brancherBoutonSons(b))
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boutonFlottant)
+else boutonFlottant()
 
 // ---------- Pour l'appli ----------
 // ClipProAnims.jouer('etape', barreDeSuivi, { etape: 'montage' })  // recue, montage, soustitres, export, verification, livree
 // ClipProAnims.jouer('livre', boutonOuCarte)
 // ClipProAnims.jouer('compteur', origine, { compteur: elementDuCompteur, de: 120, a: 150, n: 10 })
-window.ClipProAnims = { jouer, charger, sons }
+// Sons : ClipProAnims.sonsActifs(), ClipProAnims.reglerSons(true|false), ClipProAnims.brancherBoutonSons(bouton)
+// Mettre window.CLIPPRO_BOUTON_SONS = false avant le script pour cacher le bouton flottant (si l'appli a son propre réglage)
+window.ClipProAnims = { jouer, charger, sons, sonsActifs: lireSons, reglerSons, brancherBoutonSons }
