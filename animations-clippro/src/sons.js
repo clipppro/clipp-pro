@@ -31,7 +31,35 @@ function souffle({ d = 0.2, f = 1200, f2 = f, q = 1, type = 'bandpass', v = 0.3,
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d)
   s.connect(fi); fi.connect(g); g.connect(maitre); s.start(t0, Math.random() * 0.5); s.stop(t0 + d + 0.02)
 }
+const tampons = {}
+function charger(url) {
+  if (!tampons[url]) tampons[url] = fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, ko) => {
+    // décodage hors ligne : aucun contexte audio n'est ouvert avant un vrai clic
+    const O = window.OfflineAudioContext || window.webkitOfflineAudioContext
+    const c = O ? new O(1, 1, 44100) : audio()
+    if (!c) return ko()
+    const p = c.decodeAudioData(b, ok, ko); p && p.catch && p.catch(ko)
+  })).catch(() => null)
+  return tampons[url]
+}
+// Joue un fichier son ; « depuis » (secondes) saute le début si le son arrive en retard
+function fichier(url, { v = 0.9, depuis = 0 } = {}) {
+  const c = audio(); if (!c) return { arreter() {} }
+  let src = null, stop = false
+  const t0 = performance.now()
+  charger(url).then((buf) => {
+    if (!buf || stop) return
+    const decale = depuis + (performance.now() - t0) / 1000
+    if (decale >= buf.duration) return
+    src = c.createBufferSource(); src.buffer = buf
+    const g = c.createGain(); g.gain.value = v
+    src.connect(g); g.connect(maitre); src.start(0, decale)
+  })
+  return { arreter() { stop = true; try { src && src.stop() } catch (e) {} } }
+}
 export const sons = {
+  precharger: (url) => { charger(url) },
+  fichier,
   clic: () => ton({ f: 1900, f2: 1500, d: 0.035, type: 'triangle', v: 0.12 }),
   pop: (t = 0) => { ton({ f: 520, f2: 1250, d: 0.09, v: 0.28, t }); souffle({ d: 0.05, f: 3000, v: 0.05, t }) },
   hop: (t = 0) => ton({ f: 300, f2: 700, d: 0.12, type: 'sine', v: 0.22, t }),

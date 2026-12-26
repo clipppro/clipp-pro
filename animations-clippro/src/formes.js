@@ -2,7 +2,7 @@
 import {
   Shape, Path, ExtrudeGeometry, LatheGeometry, Vector2, Vector3, Mesh, Group, IcosahedronGeometry,
   CylinderGeometry, TorusGeometry, SphereGeometry, CatmullRomCurve3, TubeGeometry, CanvasTexture,
-  SRGBColorSpace, MeshPhysicalMaterial, Color, BoxGeometry,
+  SRGBColorSpace, MeshPhysicalMaterial, Color, BoxGeometry, PlaneGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
@@ -122,30 +122,132 @@ export function geoTexte(txt, { taille = 0.6, prof = 0.22 } = {}) {
   })
 }
 
-function texRayures() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 96
-  const x = c.getContext('2d')
-  x.fillStyle = '#e11d2e'; x.fillRect(0, 0, 512, 96)
-  x.fillStyle = '#121216'
-  for (let i = -2; i < 8; i++) { x.beginPath(); x.moveTo(i * 80, 96); x.lineTo(i * 80 + 40, 96); x.lineTo(i * 80 + 85, 0); x.lineTo(i * 80 + 45, 0); x.fill() }
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t
+// ---------- Clap de cinéma réaliste ----------
+// Modélisation : ardoise en acrylique noir, bandes peintes en biais, charnière métal vissée.
+// Textures : impression craie sur l'ardoise, usure (rugosité et relief) sur toutes les surfaces.
+function toile(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c }
+// Bruit d'usure : micro rayures et grain, sert de carte de rugosité et de relief
+function texUsure() {
+  return memo('texUsure', () => {
+    const c = toile(512, 512, (x, w, h) => {
+      x.fillStyle = '#808080'; x.fillRect(0, 0, w, h)
+      const im = x.getImageData(0, 0, w, h), d = im.data
+      for (let i = 0; i < d.length; i += 4) { const v = 118 + Math.random() * 22; d[i] = d[i + 1] = d[i + 2] = v }
+      x.putImageData(im, 0, 0)
+      x.lineCap = 'round'
+      for (let i = 0; i < 140; i++) {
+        const X = Math.random() * w, Y = Math.random() * h, L = 8 + Math.random() * 60, A = Math.random() * Math.PI
+        x.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${0.08 + Math.random() * 0.18})`
+        x.lineWidth = 0.6 + Math.random() * 1.2
+        x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.cos(A) * L, Y + Math.sin(A) * L); x.stroke()
+      }
+    })
+    const t = new CanvasTexture(c); t.wrapS = t.wrapT = 1000; return t
+  })
 }
-let matRayures = null
-// Clap de cinéma aux couleurs du logo Clip.Pro (bandes rouges, triangle doré)
-export function clap() {
-  if (!matRayures) matRayures = new MeshPhysicalMaterial({ map: texRayures(), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 })
+// Bandes en biais d'un clap, blanc cassé et noir, comme sur le logo Clip.Pro
+function texBandes() {
+  return memo('texBandes', () => {
+    const c = toile(1024, 160, (x, w, h) => {
+      x.fillStyle = '#f1efea'; x.fillRect(0, 0, w, h)
+      x.fillStyle = '#111114'
+      for (let i = -2; i < 9; i++) { x.beginPath(); x.moveTo(i * 140, h); x.lineTo(i * 140 + 70, h); x.lineTo(i * 140 + 150, 0); x.lineTo(i * 140 + 80, 0); x.fill() }
+      // peinture un peu usée sur les arêtes des bandes
+      for (let i = 0; i < 1600; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '20,20,20'},${Math.random() * 0.25})`; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2) }
+    })
+    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t
+  })
+}
+// Impression craie sur l'ardoise : grille, intitulés, et le tournage « Clip.Pro »
+function texArdoise() {
+  return memo('texArdoise', () => {
+    const c = toile(1280, 880, (x, w, h) => {
+      x.clearRect(0, 0, w, h)
+      const encre = 'rgba(246,244,238,0.94)'
+      x.strokeStyle = encre; x.fillStyle = encre; x.lineWidth = 6
+      const m = 34
+      x.strokeRect(m, m, w - 2 * m, h - 2 * m)
+      const L = (x1, y1, x2, y2) => { x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke() }
+      const r1 = 250, r2 = 450, r3 = 640
+      L(m, r1, w - m, r1); L(m, r2, w - m, r2); L(m, r3, w - m, r3)
+      L(w * 0.5, r1, w * 0.5, r2); L(w * 0.34, r2, w * 0.34, r3); L(w * 0.67, r2, w * 0.67, r3); L(w * 0.5, r3, w * 0.5, h - m)
+      x.textBaseline = 'top'
+      x.font = '800 34px Archivo, Arial, sans-serif'
+      const lab = (t, X, Y) => x.fillText(t, X, Y)
+      lab('PROD.', m + 22, m + 20); lab('ROLL', m + 22, r1 + 18); lab('SCENE', w * 0.5 + 22, r1 + 18)
+      lab('TAKE', m + 22, r2 + 18); lab('SOUND', w * 0.34 + 22, r2 + 18); lab('FPS', w * 0.67 + 22, r2 + 18)
+      lab('DIRECTOR', m + 22, r3 + 18); lab('DATE', w * 0.5 + 22, r3 + 18)
+      // titre : logo imprimé (triangle rouge) + Clip.Pro
+      x.fillStyle = '#e11d2e'
+      x.beginPath(); x.moveTo(m + 30, 120); x.lineTo(m + 30, 210); x.lineTo(m + 108, 165); x.closePath(); x.fill()
+      x.fillStyle = encre; x.font = 'italic 900 118px Archivo, Arial Black, sans-serif'; x.fillText('CLIP.PRO', m + 136, 102)
+      // écriture à la craie
+      x.font = 'italic 700 92px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive'
+      x.fillText('A', m + 60, r1 + 72); x.fillText('01', w * 0.5 + 60, r1 + 72)
+      x.fillText('1', m + 60, r2 + 72); x.fillText('ON', w * 0.34 + 60, r2 + 72); x.fillText('120', w * 0.67 + 50, r2 + 72)
+      x.font = 'italic 700 74px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive'
+      x.fillText('Ta chaîne', m + 40, r3 + 80); x.fillText('Aujourd’hui', w * 0.5 + 36, r3 + 80)
+      // grain de craie : on gratte un peu l'encre
+      x.globalCompositeOperation = 'destination-out'
+      for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(0,0,0,${0.2 + Math.random() * 0.5})`; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2.5, 1 + Math.random() * 1.5) }
+      x.globalCompositeOperation = 'source-over'
+    })
+    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t
+  })
+}
+function matsClap() {
+  return memo('matsClap', () => {
+    const us = texUsure()
+    const acrylique = new MeshPhysicalMaterial({ color: new Color('#050507'), roughness: 0.74, roughnessMap: us, specularIntensity: 0.12, envMapIntensity: 0.1, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new Color('#2a2a30') })
+    const encre = new MeshPhysicalMaterial({ map: texArdoise(), transparent: true, roughness: 0.95, envMapIntensity: 0.2, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false })
+    const bandes = new MeshPhysicalMaterial({ map: texBandes(), roughness: 0.45, specularIntensity: 0.35, bumpMap: us, bumpScale: 0.12, clearcoat: 0.5, clearcoatRoughness: 0.16, envMapIntensity: 0.3 })
+    const metal = new MeshPhysicalMaterial({ color: new Color('#c9ccd3'), metalness: 1, roughness: 0.28, roughnessMap: us, bumpMap: us, bumpScale: 0.3 })
+    const vis = new MeshPhysicalMaterial({ color: new Color('#8d9099'), metalness: 1, roughness: 0.22 })
+    const fente = new MeshPhysicalMaterial({ color: new Color('#1a1a1e'), metalness: 0.6, roughness: 0.6 })
+    return { acrylique, encre, bandes, metal, vis, fente }
+  })
+}
+function visCruciforme(M) {
   const g = new Group()
-  const corps = new Mesh(memo('clapCorps', () => new RoundedBoxGeometry(1.7, 1.15, 0.24, 6, 0.1)), memo('mClapCorps', () => { const m = mat('sombre').clone(); m.envMapIntensity = 0.45; m.clearcoatRoughness = 0.14; return m }))
-  corps.position.y = -0.3
-  const bas = new Mesh(memo('clapBarre', () => new RoundedBoxGeometry(1.7, 0.3, 0.26, 6, 0.08)), matRayures)
-  bas.position.y = 0.42
-  const tri = forme('play', 'or', { prof: 0.12, biseau: 0.05 }); tri.scale.setScalar(0.62); tri.position.set(0.05, -0.32, 0.16)
+  const tete = new Mesh(memo('visTete', () => new SphereGeometry(0.036, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), M.vis)
+  tete.rotation.x = Math.PI / 2; tete.scale.set(1, 0.45, 1)
+  const f1 = new Mesh(memo('visFente', () => new BoxGeometry(0.052, 0.009, 0.012)), M.fente); f1.position.z = 0.014
+  const f2 = f1.clone(); f2.rotation.z = Math.PI / 2
+  g.add(tete, f1, f2)
+  return g
+}
+// Clap de cinéma : même taille et même pivot qu'avant (les animations n'ont pas à changer)
+export function clap() {
+  const M = matsClap()
+  const g = new Group()
+  const corps = new Mesh(memo('clapArdoise', () => new RoundedBoxGeometry(1.74, 1.2, 0.08, 5, 0.035)), M.acrylique)
+  corps.position.y = -0.31
+  const impr = new Mesh(memo('clapImpr', () => new PlaneGeometry(1.7, 1.16)), M.encre)
+  impr.position.set(0, -0.31, 0.0405)
+  const dos = impr.clone(); dos.rotation.y = Math.PI; dos.position.z = -0.0405
+  const barre = () => new RoundedBoxGeometry(1.74, 0.25, 0.11, 5, 0.03)
+  const bas = new Mesh(memo('clapBarre2', barre), M.bandes)
+  bas.position.y = 0.43
+  // charnière : platine vissée sur la barre du bas, axe chromé, platine sur le bras
+  const platBas = new Mesh(memo('clapPlat', () => new RoundedBoxGeometry(0.2, 0.2, 0.022, 3, 0.008)), M.metal)
+  platBas.position.set(-0.76, 0.45, 0.064)
+  const v1 = visCruciforme(M); v1.position.set(-0.81, 0.4, 0.076)
+  const v2 = visCruciforme(M); v2.position.set(-0.71, 0.4, 0.076); v2.rotation.z = 0.6
   const charniere = new Group(); charniere.position.set(-0.8, 0.58, 0)
-  const bras = new Mesh(memo('clapBarre', () => new RoundedBoxGeometry(1.7, 0.3, 0.26, 6, 0.08)), matRayures)
-  bras.position.set(0.85, 0.14, 0)
-  const vis = new Mesh(memo('vis', () => new CylinderGeometry(0.09, 0.09, 0.32, 24)), mat('chrome')); vis.rotation.x = Math.PI / 2
-  charniere.add(bras, vis)
-  g.add(corps, bas, tri, charniere)
+  const bras = new Mesh(memo('clapBarre2', barre), M.bandes)
+  bras.position.set(0.86, 0.14, 0)
+  const platHaut = new Mesh(memo('clapPlat', () => new RoundedBoxGeometry(0.2, 0.2, 0.022, 3, 0.008)), M.metal)
+  platHaut.position.set(0.05, 0.12, 0.064)
+  const v3 = visCruciforme(M); v3.position.set(0.0, 0.17, 0.076); v3.rotation.z = 0.3
+  const v4 = visCruciforme(M); v4.position.set(0.1, 0.17, 0.076); v4.rotation.z = 1.1
+  const axe = new Mesh(memo('clapAxe', () => new CylinderGeometry(0.045, 0.045, 0.16, 28)), M.metal); axe.rotation.x = Math.PI / 2
+  const capAv = new Mesh(memo('clapCap', () => new CylinderGeometry(0.055, 0.055, 0.02, 28)), M.vis); capAv.rotation.x = Math.PI / 2; capAv.position.z = 0.085
+  const capAr = capAv.clone(); capAr.position.z = -0.085
+  charniere.add(bras, platHaut, v3, v4, axe, capAv, capAr)
+  g.add(corps, impr, dos, bas, platBas, v1, v2, charniere)
+  // ombres : le bras projette son ombre sur l'ardoise, les vis sur les platines
+  g.traverse((o) => { if (o.isMesh && o.material !== M.encre) { o.castShadow = true; o.receiveShadow = true } })
+  impr.receiveShadow = dos.receiveShadow = true
   g.userData.bras = charniere
   return g
 }

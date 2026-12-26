@@ -1,5 +1,5 @@
 // Les animations Clip.Pro. Chacune : un objet 3D jaillit du bouton cliqué, fait son geste, repart.
-import { Group, Mesh, InstancedMesh, Object3D, Color, Vector3, MeshPhysicalMaterial } from 'three'
+import { Group, Mesh, InstancedMesh, Object3D, Color, Vector3, MeshPhysicalMaterial, PointLight } from 'three'
 import * as F from './formes.js'
 import { mat, matFondu } from './materiaux.js'
 import { borne, lin, prog, sortie, entree, douce, sortieDos, entreeDos, ressort, cloche, bezier, alea, zone } from './outils.js'
@@ -8,6 +8,9 @@ const ROUGE = '#E11D2E', OR = '#FFBE45', BLANC = '#F4F1EC', BRAISE = '#FF4D3D'
 const AXE = new Vector3(), Z = new Vector3(0, 0, 1)
 
 // ---------- Outils communs ----------
+// Lumière émise : un flash 3D (éclaire l'objet) et un halo sur la page (éclaire le site)
+const BLANC_CHAUD = [255, 236, 214], LUM_ROUGE = [255, 46, 60], LUM_OR = [255, 190, 90]
+function flash(groupe, couleur = 0xfff0e0) { const l = new PointLight(couleur, 0, 0, 1.4); groupe.add(l); return l }
 // Place un objet (taille = diamètre en pixels, norme = sa taille en unités 3D)
 function poser(ctx, o, px, py, taille, norme = 1) {
   const [x, y] = ctx.monde(px, py)
@@ -245,8 +248,10 @@ function animClap(ctx, cible, { index = 0 } = {}) {
   groupe.add(conf.objet)
   ctx.sons.pop(); ctx.sons.file(0.04)
   let n1 = false, n2 = false
+  const fl = flash(groupe)
+  const lum = [{ x: 0, y: 0, r: S * 1.6, c: LUM_ROUGE, a: 0 }, { x: 0, y: 0, r: S * 1.1, c: BLANC_CHAUD, a: 0 }]
   return {
-    groupe, duree: 1550, place: 'marge',
+    groupe, duree: 1550, place: 'marge', lumieres: lum,
     maj(t) {
       const m = vol(t, z, { tIn: 360, tOut: 1180, dOut: 240 })
       const snap = cloche(t, 600, 140) + (double ? cloche(t, 860, 120) : 0)
@@ -259,6 +264,10 @@ function animClap(ctx, cible, { index = 0 } = {}) {
       bras.rotation.z = Math.max(-0.02, a)
       if (!n1 && t > 640) { n1 = true; ctx.sons.clap(); ctx.sons.confettis(0.02) }
       if (double && !n2 && t > 880) { n2 = true; ctx.sons.clap() }
+      const pf = cloche(t, 650, 160) + (double ? cloche(t, 890, 140) : 0)
+      fl.position.set(c.position.x + 1, c.position.y + 1.2, -1.2); fl.intensity = 30 * pf
+      lum[0].x = lum[1].x = m.px; lum[0].y = lum[1].y = m.py
+      lum[0].a = 0.2 * m.s; lum[1].a = 0.4 * pf
       conf.maj(t)
     },
     nettoyer: liberer(conf.objet),
@@ -332,15 +341,19 @@ function animSucces(ctx, cible) {
   const groupe = new Group(), c = F.clap(), bras = c.userData.bras
   groupe.add(c)
   const conf = confettis(ctx, [vw / 2, vh * 0.3 - S * 0.3], { debut: 520, taille: mob ? 11 : 16, n: mob ? 80 : 130, vitesse: [600, mob ? 1200 : 1700], angle: [10, 170], vie: 2000, ecart: S * 0.6 })
-  const tp = mob ? [32, 44] : [50, 68], sp = mob ? 0.75 : 1
-  const p1 = gerbe(ctx, { n: mob ? 9 : 13, geo: F.geoPiece(), materiau: mat('or'), origine: [-20, vh + 20], angle: [55, 80], vitesse: [1400 * sp, 2100 * sp], gravite: 2400, taille: tp, norme: 2, debut: 480, vie: 1800, graine: 31, ecart: 60 })
-  const p2 = gerbe(ctx, { n: mob ? 9 : 13, geo: F.geoPiece(), materiau: mat('or'), origine: [vw + 20, vh + 20], angle: [100, 125], vitesse: [1400 * sp, 2100 * sp], gravite: 2400, taille: tp, norme: 2, debut: 480, vie: 1800, graine: 47, ecart: 60 })
+  const sp = mob ? 0.75 : 1
+  // plus de pièces : deux jets de confettis depuis les coins du bas
+  const p1 = confettis(ctx, [-10, vh + 10], { debut: 480, n: mob ? 40 : 70, taille: mob ? 11 : 15, angle: [55, 80], vitesse: [1400 * sp, 2100 * sp], vie: 1800, graine: 31, ecart: 60 })
+  const p2 = confettis(ctx, [vw + 10, vh + 10], { debut: 480, n: mob ? 40 : 70, taille: mob ? 11 : 15, angle: [100, 125], vitesse: [1400 * sp, 2100 * sp], vie: 1800, graine: 47, ecart: 60 })
   groupe.add(conf.objet, p1.objet, p2.objet)
   ctx.sons.pop(); ctx.sons.file(0.05)
   let snap = false
+  const fl = flash(groupe)
+  const lum = [{ x: 0, y: 0, r: S * 2.2, c: LUM_ROUGE, a: 0 }, { x: 0, y: 0, r: S * 1.6, c: BLANC_CHAUD, a: 0 }, { x: vw / 2, y: vh * 0.3, r: Math.max(vw, vh) * 0.7, c: LUM_OR, a: 0 }]
   return {
-    groupe, duree: 2400,
+    groupe, duree: 2400, lumieres: lum, projecteur: { x: vw / 2, y: vh * 0.3, a: 0 },
     maj(t) {
+      this.projecteur.a = 0.85 * sortie(prog(t, 0, 300)) * (1 - entree(prog(t, 1900, 450)))
       const m = vol(t, z, { tIn: 420, tOut: 1900, dOut: 260 }, 1.2)
       const sn = cloche(t, 470, 160)
       m.sx *= 1 + 0.1 * sn; m.sy *= 1 - 0.12 * sn
@@ -350,6 +363,10 @@ function animSucces(ctx, cible) {
       if (t > 430) a = lin(0.85, 0, entree(prog(t, 430, 60))) + (t > 490 ? 0.09 * Math.exp(-(t - 490) / 70) * Math.sin((t - 490) / 25) : 0)
       bras.rotation.z = Math.max(-0.02, a)
       if (!snap && t > 490) { snap = true; ctx.sons.clap(); ctx.sons.fanfare(0.03); ctx.sons.confettis(0.05); ctx.sons.ding(0.2); ctx.sons.ding(0.32, 1.2) }
+      const pf = cloche(t, 500, 220)
+      fl.position.set(c.position.x + 1.2, c.position.y + 1.4, -1.4); fl.intensity = 40 * pf
+      lum[0].x = lum[1].x = m.px; lum[0].y = lum[1].y = m.py
+      lum[0].a = 0.22 * m.s; lum[1].a = 0.45 * pf; lum[2].a = 0.16 * cloche(t, 700, 900)
       conf.maj(t); p1.maj(t); p2.maj(t)
     },
     nettoyer: liberer(conf.objet, p1.objet, p2.objet),
@@ -455,7 +472,138 @@ function animCompteur(ctx, cible, { compteur, de = 0, a = 0, n = 10 } = {}) {
   }
 }
 
+
+// ---------- Choix du pack : grand moment « Validé » (3 s, envahit l'écran) ----------
+// Le clap sort du bouton et se clipse, l'écran passe au noir-rouge, le logo Clip.Pro se monte, « VALIDÉ ! » s'imprime.
+export const LOGO_VIDEO = '/medias/logo-boucle.mp4', LOGO_SON = '/medias/logo-valide.m4a'
+function animValide(ctx, cible) {
+  const vw = ctx.vw, vh = ctx.vh, mob = vw < 760
+  const capture = /[?&]capture\b/.test(location.search)
+  const r = cible && cible.getBoundingClientRect && cible.getBoundingClientRect()
+  const o = r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : [vw / 2, vh * 0.6]
+  // Cadre du logo (la vidéo est en 16/9 et le logo en occupe toute la hauteur)
+  const hv = mob ? Math.min(vw * 1.5 * 9 / 16, vh * 0.5) : Math.min(vh * 0.62, vw * 0.5 * 9 / 16)
+  const wv = hv * 16 / 9, cy = vh * (mob ? 0.4 : 0.42)
+  const yTexte = cy + hv * 0.5 + (mob ? 34 : 46)
+
+  // Calque plein écran : fond, vidéo du logo, éclair blanc, onde
+  const voile = document.createElement('div')
+  voile.className = 'clippro-valide'; voile.setAttribute('aria-hidden', 'true')
+  Object.assign(voile.style, { position: 'fixed', inset: '0', zIndex: '2147482900', pointerEvents: 'none', overflow: 'hidden', background: 'radial-gradient(70% 60% at 50% 42%, #4a0008 0%, #160103 55%, #060001 100%)', willChange: 'clip-path, opacity, transform' })
+  const video = document.createElement('video')
+  video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto'; video.src = LOGO_VIDEO
+  const masque = 'radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%)'
+  Object.assign(video.style, { position: 'absolute', left: (vw - wv) / 2 + 'px', top: cy - hv / 2 + 'px', width: wv + 'px', height: hv + 'px', maxWidth: 'none', maxHeight: 'none', objectFit: 'cover', opacity: '0', WebkitMaskImage: masque, maskImage: masque, willChange: 'transform, opacity' })
+  const eclair = document.createElement('div')
+  Object.assign(eclair.style, { position: 'absolute', inset: '0', background: 'radial-gradient(60% 60% at 50% 45%, #ffd6cc, #ff5a4a 60%, #7a0010)', opacity: '0', mixBlendMode: 'screen' })
+  const onde = document.createElement('div')
+  Object.assign(onde.style, { position: 'absolute', left: vw / 2 + 'px', top: cy + 'px', width: '10px', height: '10px', margin: '-5px 0 0 -5px', borderRadius: '50%', border: '2px solid rgba(255,120,110,.95)', boxShadow: '0 0 24px rgba(225,29,46,.7)', opacity: '0' })
+  voile.append(video, eclair, onde)
+  document.body.appendChild(voile)
+  const rayon = Math.hypot(Math.max(o[0], vw - o[0]), Math.max(o[1], vh - o[1])) + 40
+
+  // 3D : le clap, « VALIDÉ ! », confettis
+  const groupe = new Group(), c = F.clap(), bras = c.userData.bras
+  const S = mob ? Math.min(vw * 0.56, 230) : Math.min(vh * 0.34, 320)
+  // relief façon logo : face blanc nacré qui rayonne un peu, tranche rouge profond
+  const mTexte = mat('blanc').clone(); mTexte.emissive = new Color('#ffe6d6'); mTexte.emissiveIntensity = 0.16
+  const mTranche = new MeshPhysicalMaterial({ color: new Color('#9a0010'), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, emissive: new Color('#4a0006'), emissiveIntensity: 0.4 })
+  const texte = new Mesh(F.geoTexte('VALIDÉ !', { taille: 0.6, prof: 0.34 }), [mTexte, mTranche])
+  texte.castShadow = true
+  const tw = mob ? Math.min(vw * 0.8, 320) : Math.min(vw * 0.36, 520)
+  texte.visible = false
+  groupe.add(c, texte)
+  const conf1 = confettis(ctx, [-10, vh * 0.92], { debut: 1640, n: mob ? 46 : 80, taille: mob ? 11 : 15, angle: [38, 72], vitesse: [mob ? 900 : 1300, mob ? 1500 : 2100], vie: 1300, couleurs: [ROUGE, BLANC, OR, BRAISE], graine: 61, ecart: 40 })
+  const conf2 = confettis(ctx, [vw + 10, vh * 0.92], { debut: 1640, n: mob ? 46 : 80, taille: mob ? 11 : 15, angle: [108, 142], vitesse: [mob ? 900 : 1300, mob ? 1500 : 2100], vie: 1300, couleurs: [ROUGE, BLANC, OR, BRAISE], graine: 73, ecart: 40 })
+  const sparks = etincelles(ctx, [vw / 2, yTexte], { debut: 1660, taille: mob ? 26 : 38, n: 12, graine: 17 })
+  groupe.add(conf1.objet, conf2.objet, sparks.objet)
+
+  ctx.sons.precharger(LOGO_SON)
+  ctx.sons.file()
+  let snap = false, lance = false, imprime = false, son = null
+  const T_SNAP = 620, T_LOGO = 660, T_TEXTE = 1640, T_SORTIE = 2560, DUREE = 3000
+  const fl = flash(groupe), flT = flash(groupe, 0xffd9b0)
+  const R = Math.max(vw, vh)
+  // halos : le clap, l'éclair du clip, le logo qui rayonne, « VALIDÉ ! »
+  const lum = [{ x: o[0], y: o[1], r: S * 1.4, c: LUM_ROUGE, a: 0 }, { x: vw / 2, y: cy, r: R * 0.5, c: [255, 120, 110], a: 0 },
+    { x: vw / 2, y: cy, r: R * 0.55, c: LUM_ROUGE, a: 0 }, { x: vw / 2, y: yTexte, r: tw * 0.9, c: LUM_OR, a: 0 }]
+  return {
+    groupe, duree: DUREE, place: 'valide', lumieres: lum,
+    maj(t) {
+      // Le calque envahit l'écran depuis le bouton, puis s'efface à la fin
+      const kIn = sortie(prog(t, 60, 480))
+      voile.style.clipPath = `circle(${(kIn * rayon).toFixed(1)}px at ${o[0]}px ${o[1]}px)`
+      const kOut = entree(prog(t, T_SORTIE, DUREE - T_SORTIE))
+      voile.style.opacity = String(1 - kOut)
+      // secousse au moment du clip
+      const sec = t > T_SNAP ? Math.exp(-(t - T_SNAP) / 90) * Math.sin((t - T_SNAP) / 16) : 0
+      voile.style.transform = `translate(${(sec * 7).toFixed(2)}px, ${(sec * -5).toFixed(2)}px) scale(${1 + 0.05 * kOut})`
+      eclair.style.opacity = String(0.22 * cloche(t, T_SNAP + 10, 120))
+      const kO = prog(t, T_SNAP, 460)
+      onde.style.opacity = String(kO > 0 && kO < 1 ? (1 - kO) * (1 - kO) : 0)
+      const ro = 5 + sortie(kO) * Math.max(vw, vh) * 0.7
+      onde.style.width = onde.style.height = 2 * ro + 'px'; onde.style.margin = -ro + 'px 0 0 ' + -ro + 'px'
+
+      // Clap : jaillit du bouton vers le centre, s'ouvre, se clipse, puis file vers l'écran
+      const kv = sortieDos(prog(t, 0, 520), 1.3)
+      const [px, py] = bezier(o, [lin(o[0], vw / 2, 0.5), Math.min(o[1], cy) - S * 0.6], [vw / 2, cy], kv)
+      let sc = lin(0.15, 1, kv)
+      const ecr = cloche(t, T_SNAP + 10, 150)
+      poser(ctx, c, px, py, S * sc, 1.9)
+      c.scale.x *= 1 + 0.12 * ecr; c.scale.y *= 1 - 0.14 * ecr
+      const kz = entree(prog(t, T_SNAP + 120, 300))
+      c.position.z = kz * 30
+      c.visible = kz < 0.98
+      c.rotation.set(-0.1 + 0.2 * kz, 0.5 * (1 - sortie(prog(t, 0, 560))) + Math.sin(t / 240) * 0.05, -0.06 + Math.sin(t / 200) * 0.03)
+      let a = lin(0, 0.95, sortie(prog(t, 120, 300)))
+      if (t > T_SNAP - 60) a = lin(0.95, 0, entree(prog(t, T_SNAP - 60, 60))) + (t > T_SNAP ? 0.1 * Math.exp(-(t - T_SNAP) / 60) * Math.sin((t - T_SNAP) / 22) : 0)
+      bras.rotation.z = Math.max(-0.02, a)
+      if (!snap && t >= T_SNAP) { snap = true; ctx.sons.clap(); ctx.sons.retour(0.06) }
+      const pf = cloche(t, T_SNAP + 20, 200)
+      fl.position.set(c.position.x + 1.2, c.position.y + 1.4, -1.4); fl.intensity = 40 * pf
+      lum[0].x = px; lum[0].y = py; lum[0].a = 0.25 * sc * (1 - kz)
+      lum[1].a = 0.26 * pf
+
+      // Logo : la vidéo se lance juste après le clip
+      if (!lance && t >= T_LOGO) {
+        lance = true
+        son = ctx.sons.fichier(LOGO_SON, { v: 0.85 })
+        if (!capture) { try { video.currentTime = 0; const pr = video.play(); pr && pr.catch(() => {}) } catch (e) {} }
+      }
+      if (capture && lance) { try { video.currentTime = Math.min(1.85, (t - T_LOGO) / 1000) } catch (e) {} }
+      const kL = sortie(prog(t, T_LOGO, 380))
+      video.style.opacity = String(kL)
+      video.style.transform = `scale(${lin(1.18, 1, kL) * (1 + 0.04 * kOut)})`
+      lum[2].a = (0.22 + 0.06 * Math.sin(t / 160)) * kL * (1 - kOut)
+      // fige le logo monté jusqu'à la fin
+      if (!capture && lance && video.currentTime > 1.85 && !video.paused) video.pause()
+
+      // « VALIDÉ ! » s'imprime sous le logo
+      if (!imprime && t >= T_TEXTE) { imprime = true; texte.visible = true; ctx.sons.clac(); ctx.sons.ding(0.04, 1.26); ctx.sons.confettis(0.02) }
+      if (imprime) {
+        const kT = prog(t, T_TEXTE, 380)
+        const s2 = sortieDos(kT, 2.6) * (1 - entree(kOut))
+        texte.visible = kOut < 0.98
+        const lg = 3.6 // largeur du texte en unités 3D
+        poser(ctx, texte, vw / 2, yTexte - 30 * kOut, (tw / lg) * Math.max(0.001, s2) * lg, lg)
+        texte.rotation.set(-0.35 * (1 - sortie(kT)) + Math.sin(t / 420) * 0.05, Math.sin(t / 520) * 0.12, 0)
+        const pt = cloche(t, T_TEXTE + 40, 260)
+        flT.position.set(texte.position.x, texte.position.y + 0.4, 2.4); flT.intensity = 120 * pt
+        lum[3].a = (0.12 + 0.3 * pt) * (1 - kOut)
+      }
+      conf1.maj(t); conf2.maj(t); sparks.maj(t)
+    },
+    nettoyer() {
+      liberer(conf1.objet, conf2.objet, sparks.objet)()
+      mTexte.dispose(); mTranche.dispose()
+      if (son) son.arreter()
+      try { video.pause(); video.removeAttribute('src'); video.load() } catch (e) {}
+      voile.remove()
+    },
+  }
+}
+
 export const ANIMATIONS = {
   oeil: animOeil, reaction: animReaction, pince: animPince, clap: animClap, megaphone: animMegaphone,
-  pieces: animPieces, succes: animSucces, etape: animEtape, livre: animLivre, compteur: animCompteur,
+  pieces: animPieces, succes: animSucces, valide: animValide, etape: animEtape, livre: animLivre, compteur: animCompteur,
 }

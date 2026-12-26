@@ -31,3 +31,11 @@ L'œil, le clap, le mégaphone, la pince et les petites réactions restent dans 
 - Si la personne a demandé à réduire les animations, ou si WebGL manque, rien ne s'affiche.
 - Couper les sons : `localStorage.clippro_sons = '0'`.
 - La toile 3D ne bloque aucun clic et disparaît dès que l'animation est finie.
+
+## Grand moment « Validé » (choix du pack) et affiche du questionnaire
+
+- Au clic sur « Je prends ce pack », « Ou teste d'abord » ou une autre formule : 3 s plein écran. Le clap de cinéma jaillit du bouton et se clipse, l'écran passe au rouge sombre, le logo Clip.Pro se monte (vidéo du logo), « VALIDÉ ! » s'imprime en relief, son du logo si les sons sont activés.
+- En haut du questionnaire : affiche rectangulaire avec le logo qui se monte, tient 2,6 s, puis recommence. Le titre brille au même rythme.
+- Fichiers nécessaires dans le site : `medias/logo-boucle.mp4`, `medias/logo-boucle.jpg`, `medias/logo-valide.m4a`.
+- Lumière et ombres : ombres réelles sur les objets, ombre portée sur la page, halo qui éclaire le site, page assombrie pendant le moment « demande envoyée ».
+- Cahier des charges de chaque animation : voir `EXIGENCES.md`.

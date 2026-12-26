@@ -17,9 +17,9 @@ async function jouer(nom, cible, options = {}) {
 const precharger = () => ('requestIdleCallback' in window ? requestIdleCallback(charger, { timeout: 2000 }) : setTimeout(charger, 600))
 
 // ---------- Branchement sur le site (questionnaire) ----------
-// Seulement les grands moments du parcours : le choix de la formule (ici) et la demande envoyée (plus bas).
+// Seulement les grands moments du parcours : le choix du pack (grand moment « Validé » de 3 s) et la demande envoyée (plus bas).
 // Les autres animations restent dans le moteur (oeil, clap, megaphone, pince, reaction) mais ne sont plus déclenchées par le questionnaire.
-const QUESTION_ANIM = { formuleChoix: 'pieces' }
+const QUESTION_ANIM = { formuleChoix: 'valide' }
 
 function surChoix(champ) {
   const nom = champ.name
@@ -38,7 +38,7 @@ if (document.getElementById('form')) {
   // Les boutons principaux de l'écran du pack (« Je prends ce pack », « Ou teste d'abord une vidéo à 5 € ») choisissent aussi la formule
   document.addEventListener('click', (e) => {
     const b = e.target instanceof Element && e.target.closest('#packGo, #packAlt')
-    if (b) jouer('pieces', b, { index: b.id === 'packAlt' ? 1 : 0 })
+    if (b) jouer('valide', b)
   }, true)
   // Seulement après la vraie confirmation d'envoi (le site envoie cet événement quand le serveur répond « ok »)
   window.addEventListener('clippro:envoye', () => jouer('succes', document.getElementById('merci')))
@@ -47,6 +47,40 @@ if (document.getElementById('form')) {
   const f = document.getElementById('formulaire')
   if (f && 'IntersectionObserver' in window) new IntersectionObserver((es, o) => { if (es.some((x) => x.isIntersecting)) { precharger(); o.disconnect() } }).observe(f)
 }
+
+// ---------- Affiche animée du questionnaire : le logo se monte, tient 2,6 s, recommence ----------
+function affiche() {
+  const v = document.querySelector('.qcm-affiche video')
+  const h2 = document.querySelector('#formBloc > h2')
+  if (h2 && !h2.querySelector('.mot')) h2.classList.add('qcm-brille')
+  if (!v || reduit()) return
+  let visible = false, attente = 0
+  const FIN = 1.85, PAUSE = 2600
+  const lancer = () => { if (!visible) return; const p = v.play(); p && p.catch(() => {}) }
+  const surveiller = () => {
+    if (!v.paused && v.currentTime >= FIN) {
+      v.pause()
+      clearTimeout(attente)
+      attente = setTimeout(() => { v.currentTime = 0; lancer() }, PAUSE)
+    }
+    if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(surveiller)
+  }
+  if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(surveiller)
+  else v.addEventListener('timeupdate', surveiller)
+  v.addEventListener('ended', () => { clearTimeout(attente); attente = setTimeout(() => { v.currentTime = 0; lancer() }, PAUSE) })
+  // ne tourne que quand on la voit (batterie, fluidité)
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((es) => {
+      visible = es.some((e) => e.isIntersecting)
+      if (visible) { if (v.paused && v.currentTime < FIN) lancer() } else { v.pause() }
+    }, { threshold: 0.25 }).observe(v)
+  } else { visible = true; lancer() }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause() })
+  // le son du grand moment est prêt avant le clic
+  sons.precharger('/medias/logo-valide.m4a')
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', affiche)
+else affiche()
 
 // Petit son au clic sur les boutons et les réponses (site et appli)
 document.addEventListener('pointerdown', (e) => {
