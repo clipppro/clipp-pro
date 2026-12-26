@@ -1568,6 +1568,37 @@ footer{font-family:var(--police)}
 }
 
 </style>
+<style id="clippro-affiche">
+/* Voici nos 3 formules : côte à côte, le pack recommandé au centre et mis en avant */
+.trio-titre{margin:-4px 0 2px;font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--mute)}
+.trio{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:10px;align-items:end;margin:6px 0 16px}
+.trio-carte{position:relative;display:grid;justify-items:center;gap:3px;padding:16px 8px 13px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015)),var(--surface);color:var(--blanc);font:inherit;text-align:center;cursor:pointer;transition:transform .25s cubic-bezier(.34,1.4,.64,1),border-color .2s,box-shadow .25s,background .2s;-webkit-tap-highlight-color:transparent}
+.trio-carte:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.2)}
+.trio-carte:active{transform:scale(.97)}
+.trio-carte.reco{padding:22px 8px 16px;border:1.5px solid transparent;background:linear-gradient(180deg,#2a060b,#14040a) padding-box,linear-gradient(160deg,#ff6b74,#E11D2E 45%,#7a0010) border-box;box-shadow:0 18px 40px -18px rgba(225,29,46,.75),0 0 30px -8px rgba(225,29,46,.45)}
+.trio-carte.actif{outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
+.trio-badge{position:absolute;top:-10px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:3px 9px;border-radius:99px;background:var(--rouge-vif,#E11D2E);color:#fff;box-shadow:0 6px 16px rgba(225,29,46,.5)}
+.trio-nom{font-size:13px;font-weight:800;line-height:1.2}
+.trio-prix{font-size:22px;font-weight:900;line-height:1.1;white-space:nowrap}
+.trio-carte.reco .trio-prix{font-size:27px}
+.trio-prix small{display:block;font-size:11px;font-weight:700;color:var(--mute)}
+.trio-ligne{font-size:11px;color:var(--mute);line-height:1.25}
+.trio-carte.reco .trio-ligne{color:#ffb3b8}
+@media (max-width:640px){.trio{gap:7px;grid-template-columns:1fr 1.14fr 1fr}.trio-carte{padding:14px 5px 11px;border-radius:14px}.trio-nom{font-size:12px}.trio-prix{font-size:19px}.trio-carte.reco .trio-prix{font-size:23px}.trio-ligne{font-size:10px}}
+@media (prefers-reduced-motion:reduce){.trio-carte{transition:none}}
+/* Fond un peu plus sombre : les cartes, boutons et vidéos ressortent mieux */
+:root{--noir:#040507;--surface:#0b0c10;--surface-haute:#13151a}
+/* Affiche animée du questionnaire (logo en boucle) et titre qui brille */
+.qcm-affiche{position:relative;aspect-ratio:2/1;margin:0 0 22px;border-radius:18px;overflow:hidden;background:#140103 url(/medias/logo-boucle.jpg) 50% 50%/cover no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 26px 60px -26px rgba(225,29,46,.6),0 0 50px -10px rgba(225,29,46,.25);isolation:isolate;transform:translateZ(0)}
+.qcm-affiche video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.qcm-affiche::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,12,0) 62%,rgba(10,10,12,.45));pointer-events:none}
+.qcm-affiche-reflet{position:absolute;top:-20%;bottom:-20%;left:-30%;width:40%;background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.18) 50%,transparent 80%);transform:translate3d(-100%,0,0) skewX(-12deg);animation:qcmReflet 5.4s cubic-bezier(.45,0,.2,1) infinite;mix-blend-mode:screen;pointer-events:none;z-index:1}
+@keyframes qcmReflet{0%,58%{transform:translate3d(-100%,0,0) skewX(-12deg)}100%{transform:translate3d(420%,0,0) skewX(-12deg)}}
+#formBloc>h2 .mot>span,#formBloc>h2.qcm-brille{background:linear-gradient(100deg,#F4F4F5 0%,#F4F4F5 38%,#ff8f96 50%,#F4F4F5 62%,#F4F4F5 100%);background-size:260% 100%;background-position:130% 0;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:qcmBrille 5.4s cubic-bezier(.45,0,.2,1) infinite;animation-delay:calc(var(--i,0) * 70ms)}
+@keyframes qcmBrille{0%,58%{background-position:130% 0}100%{background-position:-30% 0}}
+@media (max-width:760px){.qcm-affiche{aspect-ratio:16/9;margin-bottom:18px;border-radius:16px}}
+@media (prefers-reduced-motion:reduce){.qcm-affiche-reflet,#formBloc>h2 .mot>span,#formBloc>h2.qcm-brille{animation:none}}
+</style>
 </head>
 <body>
 
@@ -1666,6 +1697,11 @@ footer{font-family:var(--police)}
     <div class="wrap reveal">
       <div class="form-wrap">
         <div id="formBloc">
+          <!-- Affiche animée du questionnaire : le logo Clip.Pro qui se monte, en boucle -->
+          <div class="qcm-affiche" aria-hidden="true">
+            <video class="qcm-affiche-video" muted playsinline preload="metadata" poster="/medias/logo-boucle.jpg" disablepictureinpicture disableremoteplayback><source src="/medias/logo-boucle.mp4" type="video/mp4"></video>
+            <span class="qcm-affiche-reflet"></span>
+          </div>
           <p class="eyebrow">Ton pack sur mesure</p>
           <h2>Trouve le pack fait pour ta chaîne.</h2>
           <p class="lead">Environ 2 minutes, réponses en un clic. Ta vidéo se débloque au fil de tes réponses, et on te propose le pack exact qui te correspond.</p>
@@ -2001,9 +2037,9 @@ footer{font-family:var(--police)}
             </div>
 
             <div class="etape" data-chap="4" data-auto>
-              <p class="q">Souhaites-tu être informé des réductions sur les packs ?</p>
+              <p class="q">Veux-tu être prévenu des avantages sur les packs ?</p>
               <div class="reps">
-                <label class="choice rep"><input type="radio" name="reductions" value="Oui"><span><b class="rt">Oui, je veux être informé</b></span></label>
+                <label class="choice rep"><input type="radio" name="reductions" value="Oui"><span><b class="rt">Oui, préviens-moi</b></span></label>
                 <label class="choice rep"><input type="radio" name="reductions" value="Non"><span><b class="rt">Non merci</b></span></label>
               </div>
             </div>
@@ -2041,6 +2077,8 @@ footer{font-family:var(--police)}
             <div class="etape etape-resultat" data-chap="4" data-apercu="pret">
               <p class="res-pret" id="resPret">✓ Ta vidéo est prête à être créée</p>
               <p class="q" id="resTitre">Ton pack idéal</p>
+              <p class="trio-titre">Voici nos 3 formules pour toi</p>
+              <div class="trio" id="packTrio" role="group" aria-label="Nos 3 formules pour toi"></div>
               <div class="pack" id="pack">
                 <span class="pack-badge" id="packBadge">Recommandé pour toi</span>
                 <div class="pack-tete"><span class="pack-nom" id="packNom">Abonnement</span><span class="pack-prix" id="packPrix">35 €</span></div>
@@ -2247,7 +2285,7 @@ footer{font-family:var(--police)}
           <h3>Abonnement</h3>
           <p class="desc">Quatre vidéos TikTok chaque semaine, sans y penser.</p>
           <div class="price">35&nbsp;€<small>/ semaine</small></div>
-          <p class="per">4 vidéos TikTok, soit moins de 9&nbsp;€ la vidéo</p>
+          <p class="per">Soit 5&nbsp;€ par jour, moins de 9&nbsp;€ la vidéo</p>
           <ul>
             <li>Quatre vidéos TikTok par semaine</li>
             <li>Modifications illimitées</li>
@@ -2284,10 +2322,10 @@ footer{font-family:var(--police)}
           </ul>
         </div>
         <div class="vo-prix">
-          <span class="vo-remise">43&nbsp;% de réduction</span>
+          <span class="vo-remise">150&nbsp;€ offerts</span>
           <p class="vo-avant"><s>350&nbsp;€</s> au détail</p>
           <div class="price">200&nbsp;€<small>/ mois</small></div>
-          <p class="per">Démarrage avec un acompte</p>
+          <p class="per">Moins de 7&nbsp;€ par jour, démarrage avec un acompte</p>
           <button type="button" class="btn btn-rouge" data-formule="VOLONTE">Je veux le pack Volonté</button>
         </div>
       </div>
@@ -2312,7 +2350,7 @@ footer{font-family:var(--police)}
             <div class="cp-case"><b>15&nbsp;€</b><span>Le lien en bio qui envoie vers tes réseaux perso</span></div>
             <div class="cp-case"><b>À vie</b><span>Tu paies une seule fois, tu n'as plus jamais à repayer</span></div>
           </div>
-          <div class="cp-case" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:15px;color:var(--blanc)"><b style="display:inline;font-size:26px">45&nbsp;€</b> / semaine pour 10 clips de 20 à 30 secondes</span><span>Tu veux plus ? Tu choisis ton volume, on l'ajuste sur Discord.</span></div>
+          <div class="cp-case" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span style="font-size:15px;color:var(--blanc)"><b style="display:inline;font-size:26px">45&nbsp;€</b> / semaine pour 10 clips de 20 à 30 secondes, soit 4,50&nbsp;€ le clip</span><span>Tu veux plus ? Tu choisis ton volume, on l'ajuste sur Discord.</span></div>
           <button type="button" class="btn btn-rouge" data-formule="CLIPPING">Je veux le pack Clipping</button>
         </div>
       </details>
@@ -2387,7 +2425,7 @@ footer{font-family:var(--police)}
       </div>
       <p>Tout se passe sur Discord. Tu rejoins, tu dis bonjour, et on regarde ta chaîne ensemble.</p>
       <div class="cta-row">
-        <a class="btn btn-rouge" href="https://discord.gg/nhB63xZtU" target="_blank" rel="noopener">Rejoindre la communauté</a>
+        <a class="btn btn-rouge" href="https://discord.gg/nCMaCA3SuQ" target="_blank" rel="noopener">Rejoindre la communauté</a>
       </div>
     </div>
   </section>
@@ -2401,7 +2439,7 @@ footer{font-family:var(--police)}
           <a href="mailto:clipp.prod3@gmail.com">clipp.prod3@gmail.com</a>
         </div>
         <div>
-          <a href="https://discord.gg/nhB63xZtU" target="_blank" rel="noopener">Discord</a><br>
+          <a href="https://discord.gg/nCMaCA3SuQ" target="_blank" rel="noopener">Discord</a><br>
           <a href="https://www.tiktok.com/@jojo.prodclip" target="_blank" rel="noopener">TikTok</a><br>
           <a href="https://www.instagram.com/clipp.prod/" target="_blank" rel="noopener">Instagram</a><br>
           <a href="https://x.com/joshuat03066825?s=11" target="_blank" rel="noopener">X (Twitter)</a>
@@ -2484,7 +2522,7 @@ footer{font-family:var(--police)}
     <h3>Éditeur du site</h3>
     <p>Joshua Thomas, sous le nom Clip.Pro.<br>
     Email : <a href="mailto:clipp.prod3@gmail.com">clipp.prod3@gmail.com</a><br>
-    Discord : <a href="https://discord.gg/nhB63xZtU" target="_blank" rel="noopener">serveur Clip.Pro</a> (pseudo Clipp.pro)</p>
+    Discord : <a href="https://discord.gg/nCMaCA3SuQ" target="_blank" rel="noopener">serveur Clip.Pro</a> (pseudo Clipp.pro)</p>
     <h3>Directeur de la publication</h3>
     <p>Joshua Thomas</p>
     <h3>Hébergeur</h3>
@@ -2503,7 +2541,7 @@ footer{font-family:var(--police)}
     <p>Joshua Thomas, Clip.Pro. Contact : <a href="mailto:clipp.prod3@gmail.com">clipp.prod3@gmail.com</a></p>
     <h3>Données collectées</h3>
     <ul>
-      <li>Formulaire : pseudo de streamer, plateforme de live, email, pseudo Discord et tes réponses (dont ta situation, ton budget indicatif et ton souhait d'être informé des réductions).</li>
+      <li>Formulaire : pseudo de streamer, plateforme de live, email, pseudo Discord et tes réponses (dont ta situation, ton budget indicatif et ton souhait d'être prévenu des avantages).</li>
       <li>Choix du live : la rediffusion et les moments que tu sélectionnes, si tu le fais. Pour t'afficher tes rediffusions, ton pseudo sert à lire leur liste publique sur Twitch ; cette liste est gardée en mémoire 10 minutes, puis effacée sous 24 heures.</li>
       <li>Chat : tes messages, et ton email si tu le donnes.</li>
       <li>Mesure d'audience, seulement si tu l'acceptes : clics, défilement et zones vues, via Microsoft Clarity et notre feuille de suivi (Google).</li>
@@ -3164,13 +3202,13 @@ window.CLIPPRO_PORTES = window.CLIPPRO_PORTES || {
         suivre('Formulaire envoyé');
       } else {
         reactiver();
-        erreur('L’envoi n’a pas abouti. Réessaie dans un instant, ou écris-nous sur <a href="https://discord.gg/nhB63xZtU" target="_blank" rel="noopener">Discord</a>.');
+        erreur('L’envoi n’a pas abouti. Réessaie dans un instant, ou écris-nous sur <a href="https://discord.gg/nCMaCA3SuQ" target="_blank" rel="noopener">Discord</a>.');
       }
     })
     .catch(function(){
       clearTimeout(delai);
       reactiver();
-      erreur('Connexion impossible pour le moment. Si tu as déjà reçu un mail de confirmation, ta demande est bien passée. Sinon, réessaie ou écris-nous sur <a href="https://discord.gg/nhB63xZtU" target="_blank" rel="noopener">Discord</a>.');
+      erreur('Connexion impossible pour le moment. Si tu as déjà reçu un mail de confirmation, ta demande est bien passée. Sinon, réessaie ou écris-nous sur <a href="https://discord.gg/nCMaCA3SuQ" target="_blank" rel="noopener">Discord</a>.');
     });
   });
 
@@ -3780,7 +3818,7 @@ window.CLIPPRO_PORTES = window.CLIPPRO_PORTES || {
   }
   var parti = 0;
   document.addEventListener('click', function(e){
-    var a = e.target.closest ? e.target.closest('a[href*="discord.gg/nhB63xZtU"]') : null;
+    var a = e.target.closest ? e.target.closest('a[href*="discord.gg/nCMaCA3SuQ"]') : null;
     if (!a) return;
     preparerSon();
     parti = Date.now();
@@ -3879,8 +3917,8 @@ window.CLIPPRO_PORTES = window.CLIPPRO_PORTES || {
   var CHAMPS_VIDEO = ['plateforme', 'style', 'rythme', 'videos'];
   var CURSEURS = {};
   var PACKS = {
-    ABONNEMENT: { nom: 'Abonnement', art: 'l\'abonnement', prix: '35 €', unite: '/ semaine', desc: '4 vidéos TikTok chaque semaine, moins de 9 € la vidéo.', direct: 'Je prends directement l\'abonnement' },
-    VOLONTE: { nom: 'Pack Volonté', art: 'le pack Volonté', prix: '200 €', unite: '/ mois', desc: '15 vidéos TikTok, 3 vidéos YouTube de 15 à 20 min, 10 clips courts et nos astuces réseaux, chaque mois. 43 % de réduction.', direct: 'Je prends directement le pack Volonté' },
+    ABONNEMENT: { nom: 'Abonnement', art: 'l\'abonnement', prix: '35 €', unite: '/ semaine', desc: '4 vidéos TikTok chaque semaine, soit 5 € par jour, moins de 9 € la vidéo.', direct: 'Je prends directement l\'abonnement' },
+    VOLONTE: { nom: 'Pack Volonté', art: 'le pack Volonté', prix: '200 €', unite: '/ mois', desc: '15 vidéos TikTok, 3 vidéos YouTube de 15 à 20 min, 10 clips courts et nos astuces réseaux, chaque mois. 150 € offerts par rapport au détail.', direct: 'Je prends directement le pack Volonté' },
     CLIPPING: { nom: 'Pack Clipping', art: 'le pack Clipping', prix: '45 €', unite: '/ semaine', desc: '10 clips courts de 20 à 30 secondes chaque semaine, jamais les mêmes d\'un compte à l\'autre.', direct: 'Je prends directement le pack Clipping' },
     A_DEMANDE: { nom: 'À la demande', art: 'la vidéo à la demande', prix: '20 €', unite: '/ vidéo', desc: 'Une vidéo TikTok à la fois, quand tu as un moment fort.', direct: 'Je prends directement une vidéo à 20 €' },
     YOUTUBE: { nom: 'YouTube', art: 'la vidéo YouTube', prix: '55 €', unite: '/ vidéo', desc: 'Ta rediff de live retravaillée, dynamique et raccourcie.', direct: 'Je prends directement la vidéo YouTube' },
@@ -4131,6 +4169,43 @@ window.CLIPPRO_PORTES = window.CLIPPRO_PORTES || {
       b.addEventListener('click', function(){ rendrePack(autre); });
       note.appendChild(b);
     }
+    majTrio(cle);
+  }
+  /* Voici nos 3 formules : la vidéo test à gauche, ton pack recommandé au centre, le pack Volonté à droite */
+  var TRIO = {
+    ABONNEMENT: ['TEST', 'ABONNEMENT', 'VOLONTE'],
+    CLIPPING: ['TEST', 'CLIPPING', 'VOLONTE'],
+    VOLONTE: ['TEST', 'VOLONTE', 'ABONNEMENT'],
+    A_DEMANDE: ['TEST', 'A_DEMANDE', 'VOLONTE'],
+    YOUTUBE: ['TEST', 'YOUTUBE', 'VOLONTE']
+  };
+  var TRIO_LIGNE = { ABONNEMENT: 'soit 5 € par jour', CLIPPING: '4,50 € le clip', VOLONTE: 'moins de 7 € par jour', A_DEMANDE: 'sans abonnement', YOUTUBE: 'rediff retravaillée', TEST: 'payée si elle te plaît' };
+  var trioPour = null;
+  function majTrio(cle){
+    var box = document.getElementById('packTrio');
+    if (!box) return;
+    var base = TRIO[recoCle] ? recoCle : 'ABONNEMENT';
+    if (trioPour !== base) {
+      trioPour = base;
+      box.innerHTML = '';
+      TRIO[base].forEach(function(c){
+        var p = PACKS[c]; if (!p) return;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'trio-carte' + (c === base ? ' reco' : ''); b.setAttribute('data-trio', c);
+        if (c === base) { var t = document.createElement('span'); t.className = 'trio-badge'; t.textContent = 'Pour toi'; b.appendChild(t); }
+        var n = document.createElement('span'); n.className = 'trio-nom'; n.textContent = p.nom; b.appendChild(n);
+        var pr = document.createElement('span'); pr.className = 'trio-prix'; pr.textContent = p.prix;
+        if (p.unite) { var u = document.createElement('small'); u.textContent = p.unite; pr.appendChild(u); }
+        b.appendChild(pr);
+        var l = document.createElement('span'); l.className = 'trio-ligne'; l.textContent = TRIO_LIGNE[c] || ''; b.appendChild(l);
+        b.addEventListener('click', function(){ rendrePack(c); });
+        box.appendChild(b);
+      });
+    }
+    Array.prototype.forEach.call(box.children, function(b){
+      var on = b.getAttribute('data-trio') === cle;
+      b.classList.toggle('actif', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
   function choisirFormule(cle){
     if (!VALEURS[cle]) return;
@@ -4979,7 +5054,7 @@ window.CLIPPRO_PORTES = window.CLIPPRO_PORTES || {
 
   /* ---------- v26 : porte vidéo. Rien n'est cliquable tant que la vidéo n'est pas finie, puis une bulle permet de continuer ---------- */
   var PORTES = window.CLIPPRO_PORTES || { freins: {}, discord: '' };
-  var LIEN_DISCORD = 'https://discord.gg/nhB63xZtU';
+  var LIEN_DISCORD = 'https://discord.gg/nCMaCA3SuQ';
   var porte = document.getElementById('porte');
   var porteVideo = document.getElementById('porteVideo');
   var porteBarre = document.getElementById('porteBarre');
@@ -5624,4 +5699,3 @@ window.CLIPPRO_PORTES = window.CLIPPRO_PORTES || {
 <script type="module" src="/animations/clippro-anims.js"></script>
 </body>
 </html>
-<script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="9e88f9f1-f51d-4484-b248-cefddd4e8941" data-app-host="app.netlify.com" data-account-tier="free"></script>
