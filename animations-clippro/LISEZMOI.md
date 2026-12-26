@@ -10,16 +10,12 @@ Couleurs, polices, textes, prix et questionnaire : rien ne change.
 - `apercus/` : vidéos sur ordinateur et sur téléphone.
 
 ## Ce qui déclenche quoi (site)
-| Moment | Animation |
-|---|---|
-| Chaque réponse du questionnaire | Petite réaction différente par question, moins de 1 s |
-| Choix de la plateforme de live | L'œil sort du bouton, regarde, cligne, rentre dans le bouton |
-| Ajout d'un moment du live | Une pince attrape une pépite d'or |
-| Choix du style de montage | Un clap claque avec des confettis |
-| Choix du rythme / texte | Un mégaphone crache QUOI, MDR, GG en 3D |
-| Choix de la formule | Pièces d'or qui jaillissent à gauche et à droite, rebondissent et tombent |
-| Demande envoyée | Grand moment de 2 s, seulement après la vraie confirmation du serveur |
-| Clic sur un bouton | Petit son (désactivable) |
+Seulement les grands moments du parcours :
+1. Choix de la formule : pièces d'or qui jaillissent à gauche et à droite, rebondissent et tombent.
+2. Demande envoyée : grand moment de 2 s, seulement après la vraie confirmation du serveur.
+3. Clic sur un bouton : petit son, coupable avec le bouton son visible en bas de l'écran.
+
+L'œil, le clap, le mégaphone, la pince et les petites réactions restent dans le moteur mais ne sont plus déclenchés.
 
 ## Les 2 lignes ajoutées à index.html
 1. Avant `</body>` : `<script type="module" src="/animations/clippro-anims.js"></script>`

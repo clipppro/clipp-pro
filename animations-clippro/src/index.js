@@ -17,8 +17,9 @@ async function jouer(nom, cible, options = {}) {
 const precharger = () => ('requestIdleCallback' in window ? requestIdleCallback(charger, { timeout: 2000 }) : setTimeout(charger, 600))
 
 // ---------- Branchement sur le site (questionnaire) ----------
-const QUESTION_ANIM = { live: 'oeil', style: 'clap', rythme: 'megaphone', formuleChoix: 'pieces' }
-const QUESTIONS_REACTION = ['objectif', 'frequence', 'viewers', 'jeu', 'travail', 'revenus', 'besoin', 'blocage', 'plateforme', 'reductions', 'source', 'demarrage']
+// Seulement les grands moments du parcours : le choix de la formule (ici) et la demande envoyée (plus bas).
+// Les autres animations restent dans le moteur (oeil, clap, megaphone, pince, reaction) mais ne sont plus déclenchées par le questionnaire.
+const QUESTION_ANIM = { formuleChoix: 'pieces' }
 
 function surChoix(champ) {
   const nom = champ.name
@@ -26,7 +27,6 @@ function surChoix(champ) {
   const liste = Array.from(document.querySelectorAll(`input[name="${CSS.escape(nom)}"]`))
   const index = Math.max(0, liste.indexOf(champ))
   if (QUESTION_ANIM[nom]) jouer(QUESTION_ANIM[nom], cible, { index, valeur: champ.value })
-  else if (QUESTIONS_REACTION.includes(nom)) jouer('reaction', cible, { question: nom, index, valeur: champ.value })
 }
 
 if (document.getElementById('form')) {
@@ -35,16 +35,6 @@ if (document.getElementById('form')) {
     if (!(c instanceof HTMLInputElement) || !c.closest('#form')) return
     if ((c.type === 'radio' || c.type === 'checkbox') && c.checked) surChoix(c)
   }, true)
-  // Un moment ajouté (bouton « Ajouter ce moment ») : la pince attrape une pépite
-  const moments = document.getElementById('vodMoments')
-  if (moments) {
-    let avant = moments.children.length
-    new MutationObserver(() => {
-      const n = moments.children.length
-      if (n > avant) jouer('pince', document.getElementById('vodAjouter') || moments)
-      avant = n
-    }).observe(moments, { childList: true })
-  }
   // Seulement après la vraie confirmation d'envoi (le site envoie cet événement quand le serveur répond « ok »)
   window.addEventListener('clippro:envoye', () => jouer('succes', document.getElementById('merci')))
   // Préchargement dès que le questionnaire démarre ou devient visible
