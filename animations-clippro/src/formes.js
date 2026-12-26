@@ -1,0 +1,314 @@
+// Bibliothèque d'objets 3D : tous arrondis (biseaux doux), même famille.
+import {
+  Shape, Path, ExtrudeGeometry, LatheGeometry, Vector2, Vector3, Mesh, Group, IcosahedronGeometry,
+  CylinderGeometry, TorusGeometry, SphereGeometry, CatmullRomCurve3, TubeGeometry, CanvasTexture,
+  SRGBColorSpace, MeshPhysicalMaterial, Color, BoxGeometry,
+} from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
+import { Font } from 'three/examples/jsm/loaders/FontLoader.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import policeJson from './police-archivo.json'
+import { mat } from './materiaux.js'
+
+const geoCache = {}
+const memo = (k, f) => geoCache[k] || (geoCache[k] = f())
+
+export function extruder(shape, { prof = 0.28, biseau = 0.09 } = {}) {
+  const g = new ExtrudeGeometry(shape, { depth: prof, bevelEnabled: true, bevelThickness: biseau, bevelSize: biseau * 0.85, bevelSegments: 7, curveSegments: 28 })
+  g.center()
+  // ramène la plus grande dimension à 1
+  g.computeBoundingBox(); const b = g.boundingBox
+  const s = 1 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y)
+  g.scale(s, s, s)
+  return g
+}
+
+const formes2D = {
+  etoile() {
+    const s = new Shape(), n = 5
+    for (let i = 0; i <= n * 2; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / n, r = i % 2 ? 0.45 : 1
+      const p = [Math.cos(a) * r, Math.sin(a) * r]
+      i ? s.lineTo(...p) : s.moveTo(...p)
+    }
+    return s
+  },
+  coeur() {
+    const s = new Shape()
+    s.moveTo(0, -0.9)
+    s.bezierCurveTo(-0.2, -0.65, -1, -0.25, -1, 0.25)
+    s.bezierCurveTo(-1, 0.75, -0.45, 0.95, 0, 0.55)
+    s.bezierCurveTo(0.45, 0.95, 1, 0.75, 1, 0.25)
+    s.bezierCurveTo(1, -0.25, 0.2, -0.65, 0, -0.9)
+    return s
+  },
+  eclair() {
+    const s = new Shape()
+    ;[[0.15, 1], [-0.55, -0.1], [-0.05, -0.1], [-0.25, -1], [0.55, 0.15], [0.05, 0.15], [0.15, 1]].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p))
+    return s
+  },
+  fleche() {
+    const s = new Shape()
+    ;[[0, 1], [0.75, 0.2], [0.28, 0.2], [0.28, -1], [-0.28, -1], [-0.28, 0.2], [-0.75, 0.2], [0, 1]].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p))
+    return s
+  },
+  coche() {
+    const s = new Shape()
+    ;[[-1, 0.05], [-0.62, 0.43], [-0.28, 0.09], [0.62, 0.99], [1, 0.61], [-0.28, -0.67], [-1, 0.05]].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p))
+    return s
+  },
+  play() {
+    const s = new Shape(), r = 0.18
+    const P = [[-0.7, 0.85], [0.9, 0], [-0.7, -0.85]]
+    // triangle aux coins arrondis
+    for (let i = 0; i < 3; i++) {
+      const a = P[i], b = P[(i + 1) % 3], c = P[(i + 2) % 3]
+      const v1 = [c[0] - a[0], c[1] - a[1]], v2 = [b[0] - a[0], b[1] - a[1]]
+      const l1 = Math.hypot(...v1), l2 = Math.hypot(...v2)
+      const p1 = [a[0] + v1[0] / l1 * r, a[1] + v1[1] / l1 * r], p2 = [a[0] + v2[0] / l2 * r, a[1] + v2[1] / l2 * r]
+      i ? s.lineTo(...p1) : s.moveTo(...p1)
+      s.quadraticCurveTo(a[0], a[1], ...p2)
+    }
+    return s
+  },
+  bulle() {
+    const s = new Shape(), w = 1, h = 0.68, r = 0.32
+    s.moveTo(-w + r, h); s.lineTo(w - r, h); s.quadraticCurveTo(w, h, w, h - r); s.lineTo(w, -h + r); s.quadraticCurveTo(w, -h, w - r, -h)
+    s.lineTo(-0.2, -h); s.lineTo(-0.62, -1.05); s.lineTo(-0.52, -h); s.lineTo(-w + r, -h); s.quadraticCurveTo(-w, -h, -w, -h + r)
+    s.lineTo(-w, h - r); s.quadraticCurveTo(-w, h, -w + r, h)
+    return s
+  },
+}
+
+export function forme(nom, matNom, opts) {
+  return new Mesh(memo('f_' + nom, () => extruder(formes2D[nom](), opts)), mat(matNom))
+}
+
+// Pièce d'or : tranche cannelée, bord relevé, triangle « play » en relief (comme le logo)
+export function geoPiece() {
+  return memo('piece', () => {
+    const pts = [[0, 0.07], [0.76, 0.07], [0.83, 0.13], [0.95, 0.13], [1, 0.08], [1, -0.08], [0.95, -0.13], [0.83, -0.13], [0.76, -0.07], [0, -0.07]].map(([x, y]) => new Vector2(x, y))
+    const corps = new LatheGeometry(pts, 64).toNonIndexed()
+    const e1 = extruder(formes2D.play(), { prof: 0.08, biseau: 0.03 }).toNonIndexed()
+    e1.scale(0.9, 0.9, 0.9); e1.rotateX(-Math.PI / 2); e1.translate(0.04, 0.09, 0)
+    const e2 = e1.clone(); e2.rotateZ(Math.PI)
+    const g = mergeGeometries([corps, e1, e2])
+    g.rotateX(Math.PI / 2) // face vers la caméra
+    return g
+  })
+}
+
+// Pépite : caillou d'or bosselé
+export function geoPepite() {
+  return memo('pepite', () => {
+    const g = new IcosahedronGeometry(1, 4), p = g.attributes.position, v = new Vector3()
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i)
+      const n = 1 + 0.16 * Math.sin(v.x * 3.1 + 1.3) * Math.cos(v.y * 2.7) + 0.1 * Math.sin(v.z * 5.3 + v.x * 2) + 0.05 * Math.sin(v.y * 9 + v.z * 7)
+      v.multiplyScalar(n); v.y *= 0.78
+      p.setXYZ(i, v.x, v.y, v.z)
+    }
+    g.computeVertexNormals()
+    return g
+  })
+}
+
+export function geoTexte(txt, { taille = 0.6, prof = 0.22 } = {}) {
+  return memo('t_' + txt, () => {
+    const g = new TextGeometry(txt, { font: new Font(policeJson), size: taille, depth: prof, curveSegments: 10, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.035, bevelSegments: 5 })
+    g.center()
+    return g
+  })
+}
+
+function texRayures() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96
+  const x = c.getContext('2d')
+  x.fillStyle = '#e11d2e'; x.fillRect(0, 0, 512, 96)
+  x.fillStyle = '#121216'
+  for (let i = -2; i < 8; i++) { x.beginPath(); x.moveTo(i * 80, 96); x.lineTo(i * 80 + 40, 96); x.lineTo(i * 80 + 85, 0); x.lineTo(i * 80 + 45, 0); x.fill() }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t
+}
+let matRayures = null
+// Clap de cinéma aux couleurs du logo Clip.Pro (bandes rouges, triangle doré)
+export function clap() {
+  if (!matRayures) matRayures = new MeshPhysicalMaterial({ map: texRayures(), roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 })
+  const g = new Group()
+  const corps = new Mesh(memo('clapCorps', () => new RoundedBoxGeometry(1.7, 1.15, 0.24, 6, 0.1)), memo('mClapCorps', () => { const m = mat('sombre').clone(); m.envMapIntensity = 0.45; m.clearcoatRoughness = 0.14; return m }))
+  corps.position.y = -0.3
+  const bas = new Mesh(memo('clapBarre', () => new RoundedBoxGeometry(1.7, 0.3, 0.26, 6, 0.08)), matRayures)
+  bas.position.y = 0.42
+  const tri = forme('play', 'or', { prof: 0.12, biseau: 0.05 }); tri.scale.setScalar(0.62); tri.position.set(0.05, -0.32, 0.16)
+  const charniere = new Group(); charniere.position.set(-0.8, 0.58, 0)
+  const bras = new Mesh(memo('clapBarre', () => new RoundedBoxGeometry(1.7, 0.3, 0.26, 6, 0.08)), matRayures)
+  bras.position.set(0.85, 0.14, 0)
+  const vis = new Mesh(memo('vis', () => new CylinderGeometry(0.09, 0.09, 0.32, 24)), mat('chrome')); vis.rotation.x = Math.PI / 2
+  charniere.add(bras, vis)
+  g.add(corps, bas, tri, charniere)
+  g.userData.bras = charniere
+  return g
+}
+
+// Mégaphone laqué rouge, pavillon tourné vers +X
+export function megaphone() {
+  const g = new Group()
+  const pav = new Mesh(memo('pav', () => new CylinderGeometry(0.7, 0.26, 1.25, 56, 1, true)), mat('rougeDouble'))
+  pav.rotation.z = -Math.PI / 2; pav.position.x = 0.3
+  const levre = new Mesh(memo('levre', () => new TorusGeometry(0.7, 0.07, 18, 64)), mat('blanc'))
+  levre.rotation.y = Math.PI / 2; levre.position.x = 0.92
+  const fond = new Mesh(memo('fondMeg', () => new CylinderGeometry(0.3, 0.3, 0.42, 40)), mat('sombre'))
+  fond.rotation.z = Math.PI / 2; fond.position.x = -0.5
+  const bouchon = new Mesh(memo('bouchon', () => new SphereGeometry(0.3, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), mat('sombre'))
+  bouchon.rotation.z = Math.PI / 2; bouchon.position.x = -0.71
+  const poignee = new Mesh(memo('poignee', () => new RoundedBoxGeometry(0.22, 0.62, 0.24, 4, 0.08)), mat('sombre'))
+  poignee.position.set(-0.32, -0.45, 0); poignee.rotation.z = 0.2
+  const gachette = new Mesh(memo('gach', () => new RoundedBoxGeometry(0.1, 0.22, 0.12, 3, 0.04)), mat('or'))
+  gachette.position.set(-0.15, -0.3, 0)
+  g.add(pav, levre, fond, bouchon, poignee, gachette)
+  return g
+}
+
+// Pince de fête foraine : câble, moyeu, trois doigts chromés
+export function pince() {
+  const g = new Group()
+  const cable = new Mesh(memo('cable', () => new CylinderGeometry(0.035, 0.035, 12, 12)), mat('chrome')); cable.position.y = 6.2
+  const moyeu = new Mesh(memo('moyeu', () => new CylinderGeometry(0.34, 0.4, 0.42, 40)), mat('rouge'))
+  const anneau = new Mesh(memo('anneauP', () => new TorusGeometry(0.38, 0.06, 16, 48)), mat('or')); anneau.rotation.x = Math.PI / 2; anneau.position.y = -0.18
+  const tete = new Mesh(memo('teteP', () => new SphereGeometry(0.3, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), mat('rouge')); tete.position.y = 0.2
+  g.add(cable, moyeu, anneau, tete)
+  const doigtGeo = memo('doigt', () => new TubeGeometry(new CatmullRomCurve3([new Vector3(0, 0, 0), new Vector3(0.32, -0.3, 0), new Vector3(0.42, -0.8, 0), new Vector3(0.18, -1.15, 0)]), 32, 0.075, 14))
+  const bout = memo('bout', () => new SphereGeometry(0.1, 20, 12))
+  const doigts = []
+  for (let i = 0; i < 3; i++) {
+    const axe = new Group(); axe.rotation.y = (i * Math.PI * 2) / 3 + 0.5; axe.position.y = -0.2
+    const piv = new Group(); piv.position.x = 0.26
+    const d = new Mesh(doigtGeo, mat('chrome')); const b = new Mesh(bout, mat('rouge')); b.position.set(0.18, -1.15, 0)
+    piv.add(d, b); axe.add(piv); g.add(axe); doigts.push(piv)
+  }
+  g.userData.doigts = doigts
+  return g
+}
+
+// Œil laqué : globe, iris rouge et doré, cornée transparente, paupières rouges
+function texIris() {
+  const N = 512, c = N / 2
+  const fond = document.createElement('canvas'); fond.width = fond.height = N
+  const f = fond.getContext('2d')
+  let gr = f.createRadialGradient(c, c, 0, c, c, c)
+  gr.addColorStop(0, '#ff7a55'); gr.addColorStop(0.32, '#FF4D3D'); gr.addColorStop(0.58, '#E11D2E')
+  gr.addColorStop(0.82, '#A10005'); gr.addColorStop(0.93, '#4A0306'); gr.addColorStop(1, '#200103')
+  f.fillStyle = gr; f.fillRect(0, 0, N, N)
+  let s = 7; const alea = () => ((s = (s * 16807) % 2147483647) / 2147483647)
+  for (let i = 0; i < 260; i++) {
+    const a = alea() * Math.PI * 2, r0 = c * (0.3 + alea() * 0.12), r1 = c * (0.62 + alea() * 0.28)
+    f.strokeStyle = i % 3 ? 'rgba(255,200,180,0.16)' : 'rgba(60,0,6,0.28)'; f.lineWidth = 1 + alea() * 2.2
+    f.beginPath(); f.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0); f.lineTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1); f.stroke()
+  }
+  gr = f.createRadialGradient(c, c, c * 0.3, c, c, c * 0.56)
+  gr.addColorStop(0, 'rgba(255,208,128,0)'); gr.addColorStop(0.35, 'rgba(255,196,96,0.55)'); gr.addColorStop(1, 'rgba(245,166,35,0)')
+  f.fillStyle = gr; f.fillRect(0, 0, N, N)
+  const toile = document.createElement('canvas'); toile.width = toile.height = N
+  const t = toile.getContext('2d'); const tex = new CanvasTexture(toile); tex.colorSpace = SRGBColorSpace
+  let dernier = -1
+  const pupille = (r) => {
+    const q = Math.round(r * 200) / 200; if (q === dernier) return; dernier = q
+    t.drawImage(fond, 0, 0)
+    const gp = t.createRadialGradient(c, c, c * q * 0.86, c, c, c * q * 1.06)
+    gp.addColorStop(0, '#050102'); gp.addColorStop(1, 'rgba(5,1,2,0)')
+    t.fillStyle = gp; t.beginPath(); t.arc(c, c, c * q * 1.06, 0, Math.PI * 2); t.fill(); tex.needsUpdate = true
+  }
+  return { tex, pupille }
+}
+function calotte(rayon, angle, bosse = 0) {
+  const g = new SphereGeometry(rayon, 96, 32, 0, Math.PI * 2, 0, angle)
+  g.rotateX(Math.PI / 2)
+  const p = g.attributes.position, uv = g.attributes.uv, rc = rayon * Math.sin(angle)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i)
+    uv.setXY(i, x / rc / 2 + 0.5, y / rc / 2 + 0.5)
+    if (bosse) { const k = 1 - Math.min(1, (x * x + y * y) / (rc * rc)); p.setZ(i, p.getZ(i) + bosse * k * k) }
+  }
+  g.computeVertexNormals(); return g
+}
+export function oeil() {
+  const g = new Group(), globe = new Group()
+  const iris = texIris()
+  const sclere = new Mesh(memo('sclere', () => new SphereGeometry(1, 96, 64)), memo('mSclere', () => new MeshPhysicalMaterial({ color: new Color('#f6f1ec'), roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 0.4, sheenColor: new Color('#ffd9d2') })))
+  const irisMat = new MeshPhysicalMaterial({ map: iris.tex, emissiveMap: iris.tex, emissive: new Color('#ffffff'), emissiveIntensity: 0.18, roughness: 0.4 })
+  const irisM = new Mesh(memo('iris', () => calotte(1.002, 0.64)), irisMat)
+  const cornee = new Mesh(memo('cornee', () => calotte(1.006, 0.74, 0.085)), memo('mCornee', () => new MeshPhysicalMaterial({ transmission: 1, thickness: 0.15, ior: 1.38, roughness: 0, clearcoat: 1, clearcoatRoughness: 0, transparent: true })))
+  globe.add(sclere, irisM, cornee)
+  const lid = (haut) => {
+    const r = haut ? 1.07 : 1.06, p = new Group()
+    p.add(new Mesh(memo('lid' + haut, () => new SphereGeometry(r, 96, 32, 0, Math.PI * 2, haut ? 0 : Math.PI / 2, Math.PI / 2)), mat('rougeDouble')))
+    const a = new Mesh(memo('lidA' + haut, () => new TorusGeometry(r, haut ? 0.06 : 0.05, 20, 120)), mat('profond')); a.rotation.x = Math.PI / 2; p.add(a)
+    return p
+  }
+  const haut = lid(true), bas = lid(false)
+  g.add(globe, haut, bas)
+  g.userData = { globe, haut, bas, pupille: iris.pupille, liberer: () => { iris.tex.dispose(); irisMat.dispose() } }
+  return g
+}
+
+// Petit téléphone laqué, écran rouge avec le triangle « play »
+export function telephone() {
+  const g = new Group()
+  const corps = new Mesh(memo('telCorps', () => new RoundedBoxGeometry(1, 1.9, 0.16, 8, 0.16)), mat('sombre'))
+  const ecran = new Mesh(memo('telEcran', () => new RoundedBoxGeometry(0.86, 1.72, 0.04, 6, 0.1)), memo('mEcran', () => new MeshPhysicalMaterial({ color: new Color('#e11d2e'), emissive: new Color('#a10005'), emissiveIntensity: 0.6, roughness: 0.1, clearcoat: 1 })))
+  ecran.position.z = 0.075
+  const tri = forme('play', 'blanc', { prof: 0.1, biseau: 0.04 }); tri.scale.setScalar(0.42); tri.position.set(0.03, 0, 0.13)
+  g.add(corps, ecran, tri)
+  return g
+}
+
+// Mallette (travail)
+export function mallette() {
+  const g = new Group()
+  g.add(new Mesh(memo('malC', () => new RoundedBoxGeometry(1.5, 1, 0.5, 6, 0.14)), mat('sombre')))
+  const anse = new Mesh(memo('malA', () => new TorusGeometry(0.28, 0.07, 14, 40, Math.PI)), mat('or')); anse.position.y = 0.5; g.add(anse)
+  const fer = new Mesh(memo('malF', () => new RoundedBoxGeometry(0.34, 0.16, 0.08, 3, 0.04)), mat('or')); fer.position.set(0, 0.18, 0.27); g.add(fer)
+  return g
+}
+// Loupe (comment tu nous as connus)
+export function loupe() {
+  const g = new Group()
+  const cercle = new Mesh(memo('loupeC', () => new TorusGeometry(0.55, 0.13, 20, 64)), mat('rouge'))
+  const verre = new Mesh(memo('loupeV', () => new CylinderGeometry(0.55, 0.55, 0.06, 48)), memo('mVerre', () => new MeshPhysicalMaterial({ transmission: 1, roughness: 0, thickness: 0.3, ior: 1.5, clearcoat: 1, transparent: true })))
+  verre.rotation.x = Math.PI / 2
+  const manche = new Mesh(memo('loupeM', () => new CylinderGeometry(0.11, 0.13, 0.8, 24)), mat('sombre'))
+  manche.position.set(0.62, -0.62, 0); manche.rotation.z = Math.PI / 4
+  g.add(cercle, verre, manche); g.position.set(-0.15, 0.15, 0)
+  const h = new Group(); h.add(g); return h
+}
+// Fusée (démarrage)
+export function fusee() {
+  const g = new Group()
+  const corps = new Mesh(memo('fusC', () => new LatheGeometry([[0, -0.75], [0.3, -0.7], [0.38, -0.2], [0.36, 0.3], [0.22, 0.7], [0, 0.95]].map(([x, y]) => new Vector2(x, y)), 48)), mat('blanc'))
+  const hublot = new Mesh(memo('fusH', () => new TorusGeometry(0.13, 0.04, 12, 32)), mat('or')); hublot.position.set(0, 0.2, 0.36)
+  const vitre = new Mesh(memo('fusV', () => new SphereGeometry(0.12, 24, 12)), mat('sombre')); vitre.position.set(0, 0.2, 0.33); vitre.scale.z = 0.5
+  g.add(corps, hublot, vitre)
+  for (let i = 0; i < 3; i++) {
+    const a = new Group(); a.rotation.y = (i * Math.PI * 2) / 3
+    const ail = forme('fleche', 'rouge', { prof: 0.12, biseau: 0.04 }); ail.scale.set(0.5, 0.6, 0.5); ail.position.set(0.38, -0.55, 0); ail.rotation.z = -0.3
+    a.add(ail); g.add(a)
+  }
+  const flamme = new Mesh(memo('flamme', () => new SphereGeometry(0.24, 24, 16)), memo('mFlamme', () => new MeshPhysicalMaterial({ color: new Color('#ffb340'), emissive: new Color('#ff5a1f'), emissiveIntensity: 2, roughness: 0.5 })))
+  flamme.position.y = -0.92; flamme.scale.set(1, 1.6, 1); g.add(flamme)
+  g.userData.flamme = flamme
+  return g
+}
+// Écran plat (TikTok vertical / YouTube horizontal, sans logo)
+export function ecran() {
+  const g = new Group()
+  g.add(new Mesh(memo('ecrC', () => new RoundedBoxGeometry(1, 1.78, 0.14, 8, 0.14)), mat('sombre')))
+  const e = new Mesh(memo('ecrE', () => new RoundedBoxGeometry(0.86, 1.62, 0.04, 6, 0.09)), memo('mEcran', () => new MeshPhysicalMaterial({ color: new Color('#e11d2e'), emissive: new Color('#a10005'), emissiveIntensity: 0.6, roughness: 0.1, clearcoat: 1 })))
+  e.position.z = 0.065
+  const tri = forme('play', 'blanc', { prof: 0.1, biseau: 0.04 }); tri.scale.setScalar(0.4); tri.position.set(0.03, 0, 0.12)
+  g.add(e, tri); g.userData.tri = tri
+  return g
+}
+
+// Confettis : petites plaques laquées rouges, dorées, blanches
+export function geoConfetti() { return memo('conf', () => new RoundedBoxGeometry(1, 0.55, 0.08, 2, 0.04)) }
+export { BoxGeometry }

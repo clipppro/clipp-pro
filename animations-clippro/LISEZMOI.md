@@ -1,11 +1,37 @@
-# Couche d'animations Clip.Pro (prototype : l'œil)
+# Couche d'animations 3D Clip.Pro
 
-- `src/` : code source. `index.js` est un petit chargeur (moins de 1 ko) ; le moteur 3D (`moteur.js`, Three.js) n'est téléchargé qu'au premier usage.
-- `dist/` : fichiers prêts à poser sur le site (`clippro-anims.js` + le morceau `clippro-3d-*.js`).
-- `apercus/` : vidéos et images de l'œil sur ordinateur et sur téléphone.
+Des objets 3D brillants (rouge, or, blanc) sortent du bouton cliqué ou des marges, font leur geste, puis repartent.
+Couleurs, polices, textes, prix et questionnaire : rien ne change.
 
-Installation sur le site (pas encore faite, en attente d'accord) : copier `dist/` dans `/animations/` et ajouter avant `</body>` :
+## Dossiers
+- `src/` : code source. `index.js` est un petit chargeur (2 ko). Le moteur 3D (Three.js, environ 174 ko compressé) ne se télécharge qu'au premier usage.
+- `dist/` : fichiers prêts à poser sur le site.
+- `site/` : le site en ligne avec seulement 2 lignes ajoutées (voir plus bas) + le dossier `animations/`. On peut le glisser tel quel sur Netlify.
+- `apercus/` : vidéos sur ordinateur et sur téléphone.
 
-    <script type="module" src="/animations/clippro-anims.js"></script>
+## Ce qui déclenche quoi (site)
+| Moment | Animation |
+|---|---|
+| Chaque réponse du questionnaire | Petite réaction différente par question, moins de 1 s |
+| Choix de la plateforme de live | L'œil sort du bouton, regarde, cligne, rentre dans le bouton |
+| Ajout d'un moment du live | Une pince attrape une pépite d'or |
+| Choix du style de montage | Un clap claque avec des confettis |
+| Choix du rythme / texte | Un mégaphone crache QUOI, MDR, GG en 3D |
+| Choix de la formule | Pièces d'or qui jaillissent à gauche et à droite, rebondissent et tombent |
+| Demande envoyée | Grand moment de 2 s, seulement après la vraie confirmation du serveur |
+| Clic sur un bouton | Petit son (désactivable) |
 
-Rien ne change dans les couleurs, les textes, les prix ni le questionnaire. Si la personne a demandé à réduire les animations, ou si WebGL n'est pas disponible, rien ne s'affiche.
+## Les 2 lignes ajoutées à index.html
+1. Avant `</body>` : `<script type="module" src="/animations/clippro-anims.js"></script>`
+2. Dans l'envoi du formulaire, juste après `if (res && res.ok) {` :
+   `try { window.dispatchEvent(new CustomEvent('clippro:envoye')); } catch(x) {}`
+
+## Pour l'appli (à brancher dans son code source)
+    window.ClipProAnims.jouer('etape', barreDeSuivi, { etape: 'montage' })   // recue, montage, soustitres, export, verification, livree
+    window.ClipProAnims.jouer('livre', boutonVoirLaVideo)
+    window.ClipProAnims.jouer('compteur', origine, { compteur: elementDuCompteur, de: 1240, a: 1290, n: 10 })
+
+## Sécurité et confort
+- Si la personne a demandé à réduire les animations, ou si WebGL manque, rien ne s'affiche.
+- Couper les sons : `localStorage.clippro_sons = '0'`.
+- La toile 3D ne bloque aucun clic et disparaît dès que l'animation est finie.

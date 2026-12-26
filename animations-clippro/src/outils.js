@@ -1,4 +1,4 @@
-// Courbes de mouvement : anticipation, rebond, dépassement, retour.
+// Courbes de mouvement (anticipation, rebond, dépassement, retour) et placement à l'écran.
 export const borne = (v, a, b) => Math.min(b, Math.max(a, v))
 export const lin = (a, b, t) => a + (b - a) * t
 export const prog = (t, debut, duree) => borne((t - debut) / duree, 0, 1)
@@ -7,43 +7,34 @@ export const entree = (t) => t * t * t
 export const douce = (t) => t * t * (3 - 2 * t)
 export const sortieDos = (t, s = 1.70158) => { const u = t - 1; return 1 + (s + 1) * u * u * u + s * u * u }
 export const entreeDos = (t, s = 1.70158) => (s + 1) * t * t * t - s * t * t
-// ressort amorti : part de 0, file vers 1 avec dépassement
 export const ressort = (t, freq = 3.2, amorti = 5.5) => (t <= 0 ? 0 : 1 - Math.exp(-amorti * t) * Math.cos(2 * Math.PI * freq * t))
+export const cloche = (t, debut, duree) => (t <= debut || t >= debut + duree ? 0 : Math.sin(Math.PI * (t - debut) / duree))
+export const bezier = (o, c, d, k) => { const u = 1 - k; return [u * u * o[0] + 2 * u * k * c[0] + k * k * d[0], u * u * o[1] + 2 * u * k * c[1] + k * k * d[1]] }
+export function alea(graine = 1) { let s = graine * 9301 + 49297; return () => ((s = (s * 16807) % 2147483647) / 2147483647) }
 
-// Choisit la marge (gauche ou droite) et la taille de l'objet, d'après l'écran et la cible.
-export function placer(cible, { min = 220, max = 380, mobileMin = 100, mobileMax = 112, ancreMobile = null } = {}) {
+export const mobile = () => window.innerWidth < 760
+
+// Où poser l'objet : la marge libre la plus large (ordinateur), ou le bord droit (téléphone).
+// o = point de départ (centre du bouton cliqué), d = point d'arrivée, S = taille de l'objet en pixels.
+export function zone(cible, { petit = false, ancreMobile = null } = {}) {
   const vw = window.innerWidth, vh = window.innerHeight
-  const r = cible.getBoundingClientRect()
-  const cyCible = r.top + r.height / 2
-  const mobile = vw < 760
-  let cote, S, cx
-  if (mobile) {
-    S = borne(vw * 0.38, mobileMin, mobileMax)
-    cote = 'droite'
-    cx = S * 0.1 // dépasse du bord : seule une partie entre dans l'écran
-  } else {
-    const bloc = (cible.closest('.form-wrap, form, main, section') || cible).getBoundingClientRect()
-    const mg = bloc.left, md = vw - bloc.right
-    cote = md > mg + 8 ? 'droite' : mg > md + 8 ? 'gauche' : (r.left + r.width / 2 > vw / 2 ? 'gauche' : 'droite')
-    const marge = cote === 'gauche' ? mg : md
-    // l'objet tient dans la marge sans toucher le contenu (paupières comprises)
-    S = borne((marge - 40) / 1.35, min, max)
-    cx = Math.max(marge / 2, S * 0.3)
+  const r = cible ? cible.getBoundingClientRect() : { left: vw / 2, top: vh / 2, width: 0, height: 0, right: vw / 2, bottom: vh / 2 }
+  const o = [r.left + r.width / 2, r.top + r.height / 2]
+  if (vw < 760) {
+    const S = petit ? borne(vw * 0.24, 78, 96) : borne(vw * 0.29, 100, 118)
+    let y = o[1]
+    const a = ancreMobile && document.querySelector(ancreMobile)
+    if (a) { const ra = a.getBoundingClientRect(); if (ra.height) y = ra.top + ra.height / 2 }
+    y = borne(y, S * 0.7, vh - S * 0.7)
+    return { mobile: true, S, o, d: [vw - S * 0.36, y], cote: 'droite', sens: -1, vw, vh, r }
   }
-  const R = S / 2
-  // Sur téléphone, l'objet s'accroche à une ligne où il reste de la place à droite (pas sur le texte)
-  const ancre = mobile && ancreMobile ? document.querySelector(ancreMobile) : null
-  const yAncre = () => { if (!ancre) return null; const a = ancre.getBoundingClientRect(); return a.height ? a.top + a.height / 2 : null }
-  const cy = borne(yAncre() ?? cyCible, S * 0.8, vh - S * 0.8)
-  const W = Math.round(cx + R * 1.8), H = Math.round(R * 3.3)
-  const left = cote === 'gauche' ? 0 : vw - W
-  const top = Math.round(cy - H / 2)
-  // centre de repos dans le canvas, en pixels
-  const xRepos = cote === 'gauche' ? cx : W - cx
-  const versMonde = (px, py) => [(px - W / 2) / R, -(py - H / 2) / R]
-  return { cote, S, R, W, H, left, top, cx, cy, xRepos, versMonde, mobile,
-    cible: { x: r.left + r.width / 2, y: cyCible },
-    oeilEcran: { x: left + xRepos, y: cy },
-    // nouvelle position verticale du canvas si la page défile pendant l'animation
-    suivre: () => { const y = yAncre(); return y == null ? null : Math.round(borne(y, S * 0.8, vh - S * 0.8) - H / 2) } }
+  const bloc = ((cible && cible.closest('form, .form-wrap, main, section')) || document.body).getBoundingClientRect()
+  const mg = Math.max(0, bloc.left), md = Math.max(0, vw - bloc.right)
+  const cote = md >= mg ? 'droite' : 'gauche'
+  const marge = Math.max(mg, md)
+  const S = petit ? borne((marge - 40) / 1.3, 200, 240) : borne((marge - 40) / 1.3, 220, 380)
+  let x = Math.max(marge / 2, S * 0.36)
+  x = cote === 'gauche' ? x : vw - x
+  const y = borne(o[1], S * 0.65, vh - S * 0.65)
+  return { mobile: false, S, o, d: [x, y], cote, sens: cote === 'gauche' ? 1 : -1, vw, vh, r }
 }
