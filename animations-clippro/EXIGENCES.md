@@ -19,6 +19,11 @@ Cahier des charges permanent. Il s'applique à chaque animation du site et de l'
 
 ## 2. Règles de style
 
+Choix validés :
+- **Style des objets : comme le logo Clip.Pro.** Face avant blanc nacré brillant, tranche en relief rouge profond, biseaux marqués, petits détails en relief (gravures, liserés). Même famille que le logo.
+- **Lumière sur le site : marquée.** Halo net autour de l'objet, page assombrie pendant les grands moments.
+- **Écran du pack : 3 offres côte à côte**, le pack recommandé au centre et mis en avant.
+
 - Le logo Clip.Pro garde son relief : on utilise la vidéo du logo, ou un texte 3D face blanche et tranche rouge profond.
 - Fond légèrement plus sombre que la version d'origine pour faire ressortir chaque détail.
 - Fluide : l'animation suit la fréquence de l'écran (120 images par seconde sur les écrans qui le permettent).

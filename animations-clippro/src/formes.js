@@ -9,7 +9,7 @@ import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import policeJson from './police-archivo.json'
-import { mat } from './materiaux.js'
+import { mat, matsLogo } from './materiaux.js'
 
 const geoCache = {}
 const memo = (k, f) => geoCache[k] || (geoCache[k] = f())
@@ -81,23 +81,40 @@ const formes2D = {
   },
 }
 
+// Icône façon logo : face nacrée ou laquée, tranche rouge profond en relief,
+// et une plaque centrale surélevée qui dessine un liseré (le détail qui donne du relief).
 export function forme(nom, matNom, opts) {
-  return new Mesh(memo('f_' + nom, () => extruder(formes2D[nom](), opts)), mat(matNom))
+  const M = matsLogo(matNom)
+  const m = new Mesh(memo('f_' + nom, () => extruder(formes2D[nom](), { prof: 0.3, biseau: 0.1, ...opts })), M)
+  const plaque = new Mesh(memo('fp_' + nom, () => {
+    const g = extruder(formes2D[nom](), { prof: 0.05, biseau: 0.035 }); g.scale(0.74, 0.74, 1); return g
+  }), M)
+  // la plaque se pose sur la face avant (la géométrie de base fait environ 0,3 + 2 biseaux de profondeur, ramenée à l'échelle)
+  m.geometry.computeBoundingBox(); plaque.position.z = m.geometry.boundingBox.max.z + 0.006
+  m.add(plaque)
+  m.castShadow = plaque.castShadow = true; m.receiveShadow = true
+  return m
 }
+// Paire face + tranche pour les gerbes d'icônes (même rendu que forme())
+export const matsForme = (matNom) => matsLogo(matNom)
 
-// Pièce d'or : tranche cannelée, bord relevé, triangle « play » en relief (comme le logo)
+// Jeton Clip.Pro façon logo : disque blanc nacré, bord rouge profond en relief, triangle « play » rouge en relief des deux côtés.
+// Groupes : 0 disque, 1 bord, 2 et 3 triangles. Matériaux : matsPiece().
 export function geoPiece() {
   return memo('piece', () => {
-    const pts = [[0, 0.07], [0.76, 0.07], [0.83, 0.13], [0.95, 0.13], [1, 0.08], [1, -0.08], [0.95, -0.13], [0.83, -0.13], [0.76, -0.07], [0, -0.07]].map(([x, y]) => new Vector2(x, y))
-    const corps = new LatheGeometry(pts, 64).toNonIndexed()
-    const e1 = extruder(formes2D.play(), { prof: 0.08, biseau: 0.03 }).toNonIndexed()
-    e1.scale(0.9, 0.9, 0.9); e1.rotateX(-Math.PI / 2); e1.translate(0.04, 0.09, 0)
+    const disque = new CylinderGeometry(0.84, 0.84, 0.13, 72, 1).toNonIndexed()
+    const bord = new TorusGeometry(0.88, 0.085, 18, 96).toNonIndexed(); bord.rotateX(Math.PI / 2)
+    const cannelure = new CylinderGeometry(0.965, 0.965, 0.12, 120, 1, true).toNonIndexed()
+    const e1 = extruder(formes2D.play(), { prof: 0.07, biseau: 0.03 }).toNonIndexed()
+    e1.deleteAttribute('uv'); e1.scale(0.82, 0.82, 0.82); e1.rotateX(-Math.PI / 2); e1.translate(0.05, 0.1, 0)
     const e2 = e1.clone(); e2.rotateZ(Math.PI)
-    const g = mergeGeometries([corps, e1, e2])
+    for (const g of [disque, bord, cannelure]) g.deleteAttribute('uv')
+    const g = mergeGeometries([disque, mergeGeometries([bord, cannelure]), e1, e2], true)
     g.rotateX(Math.PI / 2) // face vers la caméra
     return g
   })
 }
+export const matsPiece = () => [mat('blanc'), mat('tranche'), mat('rouge'), mat('rouge')]
 
 // Pépite : caillou d'or bosselé
 export function geoPepite() {
@@ -198,7 +215,8 @@ function texArdoise() {
 function matsClap() {
   return memo('matsClap', () => {
     const us = texUsure()
-    const acrylique = new MeshPhysicalMaterial({ color: new Color('#050507'), roughness: 0.74, roughnessMap: us, specularIntensity: 0.12, envMapIntensity: 0.1, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new Color('#2a2a30') })
+    // ardoise laquée rouge Clip.Pro, écriture blanche : les couleurs du logo
+    const acrylique = new MeshPhysicalMaterial({ color: new Color('#5c0008'), roughness: 0.68, roughnessMap: us, specularIntensity: 0.14, envMapIntensity: 0.1, sheen: 0.3, sheenRoughness: 0.55, sheenColor: new Color('#7a0a14'), emissive: new Color('#1e0003'), emissiveIntensity: 0.5 })
     const encre = new MeshPhysicalMaterial({ map: texArdoise(), transparent: true, roughness: 0.95, envMapIntensity: 0.2, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false })
     const bandes = new MeshPhysicalMaterial({ map: texBandes(), roughness: 0.45, specularIntensity: 0.35, bumpMap: us, bumpScale: 0.12, clearcoat: 0.5, clearcoatRoughness: 0.16, envMapIntensity: 0.3 })
     const metal = new MeshPhysicalMaterial({ color: new Color('#c9ccd3'), metalness: 1, roughness: 0.28, roughnessMap: us, bumpMap: us, bumpScale: 0.3 })
@@ -355,32 +373,54 @@ export function oeil() {
 
 // Petit téléphone laqué, écran rouge avec le triangle « play »
 export function telephone() {
+  // Téléphone façon logo : coque blanc nacré, cadre rouge profond, écran noir vin avec le « play » Clip.Pro,
+  // boutons latéraux, module caméra et reflet sur la vitre.
   const g = new Group()
-  const corps = new Mesh(memo('telCorps', () => new RoundedBoxGeometry(1, 1.9, 0.16, 8, 0.16)), mat('sombre'))
-  const ecran = new Mesh(memo('telEcran', () => new RoundedBoxGeometry(0.86, 1.72, 0.04, 6, 0.1)), memo('mEcran', () => new MeshPhysicalMaterial({ color: new Color('#e11d2e'), emissive: new Color('#a10005'), emissiveIntensity: 0.6, roughness: 0.1, clearcoat: 1 })))
-  ecran.position.z = 0.075
-  const tri = forme('play', 'blanc', { prof: 0.1, biseau: 0.04 }); tri.scale.setScalar(0.42); tri.position.set(0.03, 0, 0.13)
-  g.add(corps, ecran, tri)
+  const coque = new Mesh(memo('telCoque', () => new RoundedBoxGeometry(1.04, 1.96, 0.2, 10, 0.18)), mat('blanc'))
+  const cadre = new Mesh(memo('telCadre', () => new RoundedBoxGeometry(0.98, 1.9, 0.22, 10, 0.16)), mat('tranche'))
+  cadre.position.z = 0.01
+  const ecran = new Mesh(memo('telEcran2', () => new RoundedBoxGeometry(0.88, 1.78, 0.03, 8, 0.12)), memo('mEcran2', () => new MeshPhysicalMaterial({ color: new Color('#16030a'), emissive: new Color('#3a0410'), emissiveIntensity: 0.55, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 0.6 })))
+  ecran.position.z = 0.112
+  const ilot = new Mesh(memo('telIlot', () => new RoundedBoxGeometry(0.26, 0.07, 0.02, 4, 0.035)), mat('sombre')); ilot.position.set(0, 0.78, 0.13)
+  const tri = forme('play', 'rouge', { prof: 0.1, biseau: 0.04 }); tri.scale.setScalar(0.34); tri.position.set(0.03, 0.04, 0.14)
+  // barre de lecture sous le play
+  const piste = new Mesh(memo('telPiste', () => new RoundedBoxGeometry(0.62, 0.035, 0.02, 3, 0.017)), mat('tranche')); piste.position.set(0, -0.48, 0.13)
+  const lu = new Mesh(memo('telLu', () => new RoundedBoxGeometry(0.36, 0.04, 0.025, 3, 0.02)), mat('blanc')); lu.position.set(-0.13, -0.48, 0.135)
+  const g1 = new Mesh(memo('telBtn', () => new RoundedBoxGeometry(0.04, 0.22, 0.08, 3, 0.02)), mat('tranche')); g1.position.set(0.53, 0.42, 0)
+  const g2 = g1.clone(); g2.position.set(-0.53, 0.5, 0); const g3 = g1.clone(); g3.position.set(-0.53, 0.22, 0)
+  // module caméra au dos
+  const cam = new Mesh(memo('telCam', () => new RoundedBoxGeometry(0.36, 0.36, 0.05, 4, 0.1)), mat('tranche')); cam.position.set(-0.24, 0.66, -0.12)
+  const obj = new Mesh(memo('telObj', () => new CylinderGeometry(0.07, 0.07, 0.04, 24)), mat('sombre')); obj.rotation.x = Math.PI / 2; obj.position.set(-0.24, 0.66, -0.16)
+  g.add(coque, cadre, ecran, ilot, tri, piste, lu, g1, g2, g3, cam, obj)
   return g
 }
 
-// Mallette (travail)
+// Mallette façon logo : corps blanc nacré, coins et bandes rouge profond, fermoirs chromés, poignée rouge laquée
 export function mallette() {
   const g = new Group()
-  g.add(new Mesh(memo('malC', () => new RoundedBoxGeometry(1.5, 1, 0.5, 6, 0.14)), mat('sombre')))
-  const anse = new Mesh(memo('malA', () => new TorusGeometry(0.28, 0.07, 14, 40, Math.PI)), mat('or')); anse.position.y = 0.5; g.add(anse)
-  const fer = new Mesh(memo('malF', () => new RoundedBoxGeometry(0.34, 0.16, 0.08, 3, 0.04)), mat('or')); fer.position.set(0, 0.18, 0.27); g.add(fer)
+  g.add(new Mesh(memo('malC2', () => new RoundedBoxGeometry(1.5, 1, 0.46, 8, 0.12)), mat('blanc')))
+  const bande = new Mesh(memo('malB', () => new RoundedBoxGeometry(1.53, 0.12, 0.49, 4, 0.05)), mat('tranche')); bande.position.y = 0.12; g.add(bande)
+  for (const x of [-0.5, 0.5]) {
+    const sangle = new Mesh(memo('malS', () => new RoundedBoxGeometry(0.1, 1.03, 0.49, 3, 0.04)), mat('tranche')); sangle.position.x = x; g.add(sangle)
+    const fermoir = new Mesh(memo('malF2', () => new RoundedBoxGeometry(0.16, 0.2, 0.06, 3, 0.03)), mat('chrome')); fermoir.position.set(x, 0.12, 0.26); g.add(fermoir)
+  }
+  const anse = new Mesh(memo('malA2', () => new TorusGeometry(0.26, 0.075, 18, 48, Math.PI)), mat('rouge')); anse.position.y = 0.52; g.add(anse)
+  for (const x of [-0.26, 0.26]) { const p = new Mesh(memo('malP', () => new RoundedBoxGeometry(0.14, 0.08, 0.16, 3, 0.03)), mat('chrome')); p.position.set(x, 0.52, 0); g.add(p) }
+  const tri = forme('play', 'rouge', { prof: 0.08, biseau: 0.03 }); tri.scale.setScalar(0.14); tri.position.set(0.01, -0.2, 0.24); g.add(tri)
   return g
 }
-// Loupe (comment tu nous as connus)
+// Loupe façon logo : cerclage rouge laqué avec liseré blanc, verre teinté, manche blanc à bague rouge
 export function loupe() {
   const g = new Group()
-  const cercle = new Mesh(memo('loupeC', () => new TorusGeometry(0.55, 0.13, 20, 64)), mat('rouge'))
-  const verre = new Mesh(memo('loupeV', () => new CylinderGeometry(0.55, 0.55, 0.06, 48)), memo('mVerre', () => new MeshPhysicalMaterial({ transmission: 1, roughness: 0, thickness: 0.3, ior: 1.5, clearcoat: 1, transparent: true })))
+  const cercle = new Mesh(memo('loupeC2', () => new TorusGeometry(0.55, 0.12, 24, 80)), mat('rouge'))
+  const liseré = new Mesh(memo('loupeL', () => new TorusGeometry(0.55, 0.035, 12, 80)), mat('blanc')); liseré.position.z = 0.11
+  const verre = new Mesh(memo('loupeV2', () => new CylinderGeometry(0.5, 0.5, 0.05, 64)), memo('mVerre2', () => new MeshPhysicalMaterial({ color: new Color('#ffd9d2'), transmission: 0.9, roughness: 0.04, thickness: 0.25, ior: 1.5, clearcoat: 1, transparent: true, opacity: 0.85, envMapIntensity: 1.2 })))
   verre.rotation.x = Math.PI / 2
-  const manche = new Mesh(memo('loupeM', () => new CylinderGeometry(0.11, 0.13, 0.8, 24)), mat('sombre'))
-  manche.position.set(0.62, -0.62, 0); manche.rotation.z = Math.PI / 4
-  g.add(cercle, verre, manche); g.position.set(-0.15, 0.15, 0)
+  const bague = new Mesh(memo('loupeB', () => new CylinderGeometry(0.15, 0.15, 0.16, 32)), mat('tranche'))
+  const manche = new Mesh(memo('loupeM2', () => new CylinderGeometry(0.11, 0.14, 0.78, 32)), mat('blanc'))
+  const bout = new Mesh(memo('loupeE', () => new SphereGeometry(0.14, 24, 12)), mat('rouge'))
+  for (const [m, d] of [[bague, 0.7], [manche, 1.12], [bout, 1.52]]) { m.position.set(d * 0.7071, -d * 0.7071, 0); m.rotation.z = Math.PI / 4; g.add(m) }
+  g.add(cercle, liseré, verre); g.position.set(-0.2, 0.2, 0); g.scale.setScalar(0.9)
   const h = new Group(); h.add(g); return h
 }
 // Fusée (démarrage)
@@ -402,12 +442,9 @@ export function fusee() {
 }
 // Écran plat (TikTok vertical / YouTube horizontal, sans logo)
 export function ecran() {
-  const g = new Group()
-  g.add(new Mesh(memo('ecrC', () => new RoundedBoxGeometry(1, 1.78, 0.14, 8, 0.14)), mat('sombre')))
-  const e = new Mesh(memo('ecrE', () => new RoundedBoxGeometry(0.86, 1.62, 0.04, 6, 0.09)), memo('mEcran', () => new MeshPhysicalMaterial({ color: new Color('#e11d2e'), emissive: new Color('#a10005'), emissiveIntensity: 0.6, roughness: 0.1, clearcoat: 1 })))
-  e.position.z = 0.065
-  const tri = forme('play', 'blanc', { prof: 0.1, biseau: 0.04 }); tri.scale.setScalar(0.4); tri.position.set(0.03, 0, 0.12)
-  g.add(e, tri); g.userData.tri = tri
+  // même téléphone façon logo que telephone(), le play reste accessible pour l'animation
+  const g = telephone()
+  g.userData.tri = g.children.find((o) => o.isMesh && o.children.length && o.position.z > 0.13)
   return g
 }
 

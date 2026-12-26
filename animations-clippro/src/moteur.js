@@ -1,6 +1,6 @@
 // Moteur 3D partagé : un canvas transparent posé sur la page le temps des animations,
 // retiré dès qu'il n'y a plus rien à montrer. Plusieurs animations peuvent se croiser.
-import { WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, DirectionalLight, PointLight, ACESFilmicToneMapping, SRGBColorSpace, PCFSoftShadowMap } from 'three'
+import { WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, DirectionalLight, PointLight, ACESFilmicToneMapping, SRGBColorSpace, PCFSoftShadowMap, Box3, Vector3 } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { ANIMATIONS } from './animations.js'
 import { sons } from './sons.js'
@@ -77,6 +77,11 @@ export function creerMoteur() {
     if (actives.length) {
       renderer.render(scene, camera)
       const l = []
+      // Lumière marquée : chaque objet sans lumière dédiée éclaire la page autour de lui
+      for (const a of actives) if (!a.lumieres && a.halo !== false) {
+        const q = haloAuto(a, t0 - a.debut)
+        if (q) for (const h of q) l.push(`radial-gradient(circle ${Math.round(h.r)}px at ${Math.round(h.x)}px ${Math.round(h.y)}px, rgba(${h.c[0]},${h.c[1]},${h.c[2]},${h.a.toFixed(3)}), rgba(${h.c[0]},${h.c[1]},${h.c[2]},0))`)
+      }
       for (const a of actives) if (a.lumieres) for (const q of a.lumieres) if (q.a > 0.01) l.push(`radial-gradient(circle ${Math.round(q.r)}px at ${Math.round(q.x)}px ${Math.round(q.y)}px, rgba(${q.c[0]},${q.c[1]},${q.c[2]},${q.a.toFixed(3)}), rgba(${q.c[0]},${q.c[1]},${q.c[2]},0))`)
       halo.style.background = l.join(',')
       let pj = 0, px = ctx.vw / 2, py = ctx.vh / 2
@@ -89,6 +94,28 @@ export function creerMoteur() {
       if (l.length && !halo.isConnected) document.body.appendChild(halo)
       if (!l.length && halo.isConnected) halo.remove()
     } else { canvas.remove(); halo.remove(); voile.remove() }
+  }
+  // Halo calculé depuis la boîte des objets visibles (hors confettis), projetée à l'écran
+  const boite = new Box3(), tmp = new Box3(), v1 = new Vector3(), v2 = new Vector3()
+  function haloAuto(a, t) {
+    boite.makeEmpty()
+    a.groupe.updateMatrixWorld()
+    for (const o of a.groupe.children) {
+      if (!o.visible || o.isInstancedMesh || o.isPoints || o.isLight || o.userData.sansHalo) continue
+      if (o.scale.x * o.scale.y < 1e-6) continue
+      tmp.setFromObject(o); if (!tmp.isEmpty()) boite.union(tmp)
+    }
+    if (boite.isEmpty()) return null
+    boite.getCenter(v1); boite.getSize(v2)
+    const taille = Math.max(v2.x, v2.y) * UNITE
+    if (taille < 8) return null
+    v1.project(camera)
+    const x = (v1.x * 0.5 + 0.5) * ctx.vw, y = (-v1.y * 0.5 + 0.5) * ctx.vh
+    const f = Math.min(1, t / 180) * Math.min(1, Math.max(0, (a.duree - t) / 320))
+    return [
+      { x, y, r: taille * 1.5, c: [255, 46, 60], a: 0.24 * f },
+      { x, y, r: taille * 0.8, c: [255, 236, 214], a: 0.12 * f },
+    ]
   }
   function retirer(a) {
     const i = actives.indexOf(a); if (i >= 0) actives.splice(i, 1)
@@ -106,6 +133,8 @@ export function creerMoteur() {
     const anim = fabrique(ctx, cible, options)
     if (anim.place) actives.filter((a) => a.place === anim.place).forEach(retirer)
     anim.debut = maintenant()
+    // tous les objets projettent leur ombre et la reçoivent (relief lisible)
+    anim.groupe.traverse((o) => { if (o.isMesh && !o.material?.transparent) { o.castShadow = true; o.receiveShadow = true } })
     scene.add(anim.groupe)
     actives.push(anim)
     const p = new Promise((ok) => { anim.fin = ok })

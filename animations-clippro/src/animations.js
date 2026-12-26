@@ -99,7 +99,7 @@ function confettis(ctx, origine, { n = 44, debut = 0, taille = 14, angle = [25, 
     taille: [taille * 0.7, taille * 1.3], norme: 1, debut, vie, ecart, graine })
 }
 function etincelles(ctx, origine, { debut = 0, taille = 22, n = 9, graine = 9 } = {}) {
-  return gerbe(ctx, { n, geo: F.forme('etoile', 'or').geometry, materiau: mat('or'), origine, angle: [0, 360], vitesse: [260, 520], gravite: 500, frein: 3,
+  return gerbe(ctx, { n, geo: F.forme('etoile', 'or').geometry, materiau: F.matsForme('or'), origine, angle: [0, 360], vitesse: [260, 520], gravite: 500, frein: 3,
     taille: [taille * 0.6, taille], norme: 1, debut, vie: 520, graine })
 }
 const liberer = (...l) => () => l.forEach((o) => o && o.dispose && o.dispose())
@@ -154,11 +154,11 @@ const REACTIONS = {
   viewers: { faire: () => F.forme('fleche', 'or'), geste: 'monte', son: 'hop' },
   jeu: { faire: () => F.forme('play', 'rouge'), geste: 'retourne', son: 'pop' },
   travail: { faire: (i) => (i === 0 ? F.mallette() : F.forme('etoile', 'blanc')), norme: (i) => (i === 0 ? 1.6 : 1), geste: 'balance', son: 'hop' },
-  revenus: { faire: () => new Mesh(F.geoPiece(), mat('or')), norme: () => 2, geste: 'piece', son: 'ding' },
+  revenus: { faire: () => new Mesh(F.geoPiece(), F.matsPiece()), norme: () => 2, geste: 'piece', son: 'ding' },
   besoin: { faire: () => F.forme('bulle', 'blanc'), geste: 'balance', son: 'pop' },
   blocage: { faire: () => F.forme('coeur', 'rouge'), geste: 'battement', son: 'battement' },
   plateforme: { faire: () => F.ecran(), norme: () => 1.8, geste: 'pivote', son: 'pop' },
-  reductions: { faire: () => new Mesh(F.geoTexte('-%', { taille: 0.8 }), mat('or')), norme: () => 1.4, geste: 'tourne', son: 'ding' },
+  reductions: { faire: () => new Mesh(F.geoTexte('-%', { taille: 0.8 }), [mat('blanc'), mat('tranche')]), norme: () => 1.4, geste: 'tourne', son: 'ding' },
   source: { faire: () => F.loupe(), norme: () => 1.6, geste: 'balance', son: 'pop' },
   demarrage: { faire: () => F.fusee(), norme: () => 1.9, geste: 'decolle', son: 'fusee' },
 }
@@ -326,8 +326,8 @@ function animPieces(ctx, cible, { petit = false } = {}) {
   let tics = 0
   const surRebond = () => { if (tics++ < 6) ctx.sons.tic() }
   const k = mob ? 0.72 : 1
-  const g1 = gerbe(ctx, { n: petit ? 6 : 9, geo: F.geoPiece(), materiau: mat('or'), origine: z.o, angle: [100, 140], vitesse: [700 * k, 1250 * k], gravite: 2600, taille, norme: 2, sol, vie: 1900, graine: 11, surRebond, ecart: 30 })
-  const g2 = gerbe(ctx, { n: petit ? 6 : 9, geo: F.geoPiece(), materiau: mat('or'), origine: z.o, angle: [40, 80], vitesse: [700 * k, 1250 * k], gravite: 2600, taille, norme: 2, sol, vie: 1900, graine: 23, surRebond, ecart: 30 })
+  const g1 = gerbe(ctx, { n: petit ? 6 : 9, geo: F.geoPiece(), materiau: F.matsPiece(), origine: z.o, angle: [100, 140], vitesse: [700 * k, 1250 * k], gravite: 2600, taille, norme: 2, sol, vie: 1900, graine: 11, surRebond, ecart: 30 })
+  const g2 = gerbe(ctx, { n: petit ? 6 : 9, geo: F.geoPiece(), materiau: F.matsPiece(), origine: z.o, angle: [40, 80], vitesse: [700 * k, 1250 * k], gravite: 2600, taille, norme: 2, sol, vie: 1900, graine: 23, surRebond, ecart: 30 })
   const groupe = new Group(); groupe.add(g1.objet, g2.objet)
   ctx.sons.ding(0); ctx.sons.ding(0.07, 1.12); ctx.sons.ding(0.15, 1.26)
   return { groupe, duree: 1900, maj(t) { g1.maj(t); g2.maj(t) }, nettoyer: liberer(g1.objet, g2.objet) }
@@ -375,7 +375,7 @@ function animSucces(ctx, cible) {
 
 // ---------- 8. Appli : la vidéo passe une étape, un objet apparaît à côté de la barre de suivi ----------
 const ETAPES = {
-  recue: () => [F.forme('bulle', 'blanc'), 1], montage: () => [F.clap(), 1.9], soustitres: () => [new Mesh(F.geoTexte('ABC'), mat('blanc')), 2.2],
+  recue: () => [F.forme('bulle', 'blanc'), 1], montage: () => [F.clap(), 1.9], soustitres: () => [new Mesh(F.geoTexte('ABC'), [mat('blanc'), mat('tranche')]), 2.2],
   export: () => [F.forme('fleche', 'or'), 1], verification: () => [F.loupe(), 1.6], livree: () => [F.forme('coche', 'or'), 1],
 }
 function animEtape(ctx, cible, { etape = 'montage' } = {}) {
@@ -410,8 +410,8 @@ function animLivre(ctx, cible) {
   const z = { S, o, d: [vw / 2, borne(o[1] - S * 1.1, S * 0.8, vh - S * 0.8)], sens: 1, mobile: mob }
   const groupe = new Group(), tel = F.telephone()
   groupe.add(tel)
-  const coeurs = gerbe(ctx, { n: 9, geo: F.forme('coeur', 'rouge').geometry, materiau: mat('rouge'), origine: [z.d[0], z.d[1] - S * 0.2], angle: [55, 125], vitesse: [380, 620], gravite: -260, frein: 1.2, flotte: 50, taille: [S * 0.16, S * 0.28], norme: 1, debut: 420, vie: 1500, graine: 13, ecart: S * 0.5 })
-  const c2 = gerbe(ctx, { n: 5, geo: F.forme('coeur', 'braise').geometry, materiau: mat('braise'), origine: [z.d[0], z.d[1]], angle: [65, 115], vitesse: [300, 520], gravite: -220, frein: 1.2, flotte: 40, taille: [S * 0.12, S * 0.2], norme: 1, debut: 620, vie: 1300, graine: 17, ecart: S * 0.4 })
+  const coeurs = gerbe(ctx, { n: 9, geo: F.forme('coeur', 'rouge').geometry, materiau: F.matsForme('rouge'), origine: [z.d[0], z.d[1] - S * 0.2], angle: [55, 125], vitesse: [380, 620], gravite: -260, frein: 1.2, flotte: 50, taille: [S * 0.16, S * 0.28], norme: 1, debut: 420, vie: 1500, graine: 13, ecart: S * 0.5 })
+  const c2 = gerbe(ctx, { n: 5, geo: F.forme('coeur', 'braise').geometry, materiau: F.matsForme('braise'), origine: [z.d[0], z.d[1]], angle: [65, 115], vitesse: [300, 520], gravite: -220, frein: 1.2, flotte: 40, taille: [S * 0.12, S * 0.2], norme: 1, debut: 620, vie: 1300, graine: 17, ecart: S * 0.4 })
   groupe.add(coeurs.objet, c2.objet)
   ctx.sons.pop(); ctx.sons.file(0.04); ctx.sons.battement(0.4); ctx.sons.ding(0.45, 1.26)
   return {
@@ -436,7 +436,7 @@ function animCompteur(ctx, cible, { compteur, de = 0, a = 0, n = 10 } = {}) {
   const taille = mob ? 30 : 42, ecart = 75, vol = 620
   const groupe = new Group(), r = alea(5)
   const pieces = Array.from({ length: n }, (_, i) => {
-    const m = new Mesh(F.geoPiece(), mat('or')); groupe.add(m)
+    const m = new Mesh(F.geoPiece(), F.matsPiece()); groupe.add(m)
     return { m, t0: i * ecart, c: [lin(o[0], d[0], 0.3) + (r() - 0.5) * 220, Math.min(o[1], d[1]) - 120 - r() * 140], ar: false, ax: r() }
   })
   const fmt = (v) => Math.round(v).toLocaleString('fr-FR')
