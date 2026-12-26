@@ -35,6 +35,11 @@ if (document.getElementById('form')) {
     if (!(c instanceof HTMLInputElement) || !c.closest('#form')) return
     if ((c.type === 'radio' || c.type === 'checkbox') && c.checked) surChoix(c)
   }, true)
+  // Les boutons principaux de l'écran du pack (« Je prends ce pack », « Ou teste d'abord une vidéo à 5 € ») choisissent aussi la formule
+  document.addEventListener('click', (e) => {
+    const b = e.target instanceof Element && e.target.closest('#packGo, #packAlt')
+    if (b) jouer('pieces', b, { index: b.id === 'packAlt' ? 1 : 0 })
+  }, true)
   // Seulement après la vraie confirmation d'envoi (le site envoie cet événement quand le serveur répond « ok »)
   window.addEventListener('clippro:envoye', () => jouer('succes', document.getElementById('merci')))
   // Préchargement dès que le questionnaire démarre ou devient visible
